@@ -12,17 +12,24 @@ class AppColors {
 }
 
 class AppTheme {
+  // Appinte full matte black dark theme configure cheythu return cheyyan.
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.background,
       primaryColor: AppColors.primaryOrange,
+      dividerColor: AppColors.border,
+      iconTheme: const IconThemeData(color: AppColors.primaryOrange),
       colorScheme: const ColorScheme.dark(
         primary: AppColors.primaryOrange,
         secondary: AppColors.primaryOrange,
         surface: AppColors.cardSurface,
         error: AppColors.errorRed,
+        onPrimary: AppColors.textPrimary,
+        onSecondary: AppColors.textPrimary,
+        onSurface: AppColors.textPrimary,
+        onError: AppColors.textPrimary,
       ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.background,
