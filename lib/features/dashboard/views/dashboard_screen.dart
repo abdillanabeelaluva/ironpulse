@@ -1,234 +1,289 @@
 import 'package:flutter/material.dart';
-import 'package:ironpulse/core/routes/app_routes.dart';
+import 'package:intl/intl.dart';
 import 'package:ironpulse/core/theme/app_theme.dart';
 import 'package:ironpulse/core/widgets/widgets.dart';
+import 'package:ironpulse/features/dashboard/controllers/dashboard_controller.dart';
+import 'package:ironpulse/features/dashboard/models/dashboard_model.dart';
+import 'package:ironpulse/features/dashboard/views/add_new_person_sheet.dart';
 
 class DashboardScreen extends StatelessWidget {
-  const DashboardScreen({super.key});
+  DashboardScreen({super.key});
 
-  // Home dashboard screeninte full UI (stats, revenue, expiring list, bottom bar) build cheyyan.
+  final DashboardController _controller = DashboardController();
+
+  // Amount Indian Rupee format-il (e.g., 14,500) format cheythu UI-il kaanikkan.
+  String _formatAmount(double amount) =>
+      NumberFormat('#,##0', 'en_IN').format(amount.round());
+
+  // Home dashboard screeninte full UI (Hive data listen cheythu) build cheyyan.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const _DashboardHeader(),
-              const SizedBox(height: 18),
-              AppButton(
-                text: 'Add Member',
-                icon: Icons.add,
-                onPressed: () =>
-                    Navigator.pushNamed(context, AppRoutes.addMember),
-              ),
-              const SizedBox(height: 14),
-              AppCard(
-                onTap: () =>
-                    Navigator.pushNamed(context, AppRoutes.pendingDues),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppText(
-                            'Pending Dues',
-                            fontSize: 12,
-                            color: AppColors.textSecondary,
-                          ),
-                          SizedBox(height: 6),
-                          AppText(
-                            '₹14,500',
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.errorRed,
-                          ),
-                        ],
+        child: ListenableBuilder(
+          listenable: _controller.dashboardListenable,
+          builder: (context, _) {
+            final DashboardModel data = _controller.data;
+            final String gymName = data.gymName ?? 'IRON PULSE GYM';
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _DashboardHeader(
+                    gymName: gymName,
+                    activeMembersCount: data.activeMembersCount,
+                    onSearchTap: _controller.toggleSearch,
+                    onSettingsTap: () => _controller.openSettings(context),
+                  ),
+                  if (_controller.isSearchOpen.value) ...[
+                    const SizedBox(height: 14),
+                    AppTextField(
+                      label: 'Search Expiring Members',
+                      hint: 'Search by name or phone...',
+                      controller: _controller.searchController,
+                      prefixIcon: Icons.search,
+                      suffixIcon: IconButton(
+                        onPressed: _controller.toggleSearch,
+                        icon: const Icon(
+                          Icons.close,
+                          size: 18,
+                          color: AppColors.textSecondary,
+                        ),
                       ),
-                    ),
-                    AppButton(
-                      text: 'Collect',
-                      trailingIcon: Icons.arrow_forward,
-                      width: 108,
-                      height: 36,
-                      borderRadius: 20,
-                      fontSize: 12,
-                      iconSize: 14,
-                      color: AppColors.border,
-                      iconColor: AppColors.errorRed,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      onPressed: () =>
-                          Navigator.pushNamed(context, AppRoutes.pendingDues),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppCard(
-                      onTap: () =>
-                          Navigator.pushNamed(context, AppRoutes.revenue),
-                      child: const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppText(
-                            'This Month Revenue',
-                            fontSize: 11,
-                            color: AppColors.textSecondary,
-                            maxLines: 1,
+                  const SizedBox(height: 18),
+                  AppButton(
+                    text: 'Add Member',
+                    icon: Icons.add,
+                    onPressed: () => _controller.openAddMember(context),
+                  ),
+                  const SizedBox(height: 14),
+                  AppCard(
+                    onTap: () => _controller.openPendingDues(context),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const AppText(
+                                'Pending Dues',
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                              ),
+                              const SizedBox(height: 6),
+                              AppText(
+                                '₹${_formatAmount(data.pendingDuesAmount)}',
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.errorRed,
+                              ),
+                            ],
                           ),
-                          SizedBox(height: 8),
-                          AppText(
-                            '₹86,000',
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.primaryOrange,
-                          ),
-                          SizedBox(height: 6),
-                          AppText(
-                            '+8.9% vs last mo',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.successGreen,
-                          ),
-                        ],
-                      ),
+                        ),
+                        AppButton(
+                          text: 'Collect',
+                          trailingIcon: Icons.arrow_forward,
+                          width: 108,
+                          height: 36,
+                          borderRadius: 20,
+                          fontSize: 12,
+                          iconSize: 14,
+                          color: AppColors.border,
+                          iconColor: AppColors.errorRed,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          onPressed: () => _controller.openPendingDues(context),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AppCard(
-                      onTap: () =>
-                          Navigator.pushNamed(context, AppRoutes.revenue),
-                      child: const Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AppText(
-                            'Last Month',
-                            fontSize: 11,
-                            color: AppColors.textSecondary,
-                            maxLines: 1,
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: AppCard(
+                          onTap: () => _controller.openRevenueHistory(context),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const AppText(
+                                'This Month Revenue',
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                                maxLines: 1,
+                              ),
+                              const SizedBox(height: 8),
+                              AppText(
+                                '₹${_formatAmount(data.thisMonthRevenue)}',
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primaryOrange,
+                              ),
+                              const SizedBox(height: 6),
+                              AppText(
+                                data.revenueComparisonText,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.successGreen,
+                                maxLines: 1,
+                              ),
+                            ],
                           ),
-                          SizedBox(height: 8),
-                          AppText(
-                            '₹79,000',
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          SizedBox(height: 6),
-                          AppText(
-                            '12-Month History ›',
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.primaryOrange,
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: AppCard(
+                          onTap: () => _controller.openRevenueHistory(context),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const AppText(
+                                'Last Month',
+                                fontSize: 11,
+                                color: AppColors.textSecondary,
+                                maxLines: 1,
+                              ),
+                              const SizedBox(height: 8),
+                              AppText(
+                                '₹${_formatAmount(data.lastMonthRevenue)}',
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              const SizedBox(height: 6),
+                              const AppText(
+                                '12-Month History ›',
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.primaryOrange,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _StatSummaryCard(
+                          value: '${data.expiringIn3DaysCount}',
+                          label: 'Expiring\nin 3 Days',
+                          valueColor: AppColors.primaryOrange,
+                          onTap: () => _controller.openExpiringSoon(context),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _StatSummaryCard(
+                          value: '${data.reAdmissionCount}',
+                          label: '3-Mo\nRe-Admission',
+                          valueColor: AppColors.textPrimary,
+                          onTap: () => _controller.openRemovedMembers(context),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _StatSummaryCard(
+                          value: '${data.pendingCount}',
+                          label: 'Pending',
+                          valueColor: AppColors.errorRed,
+                          onTap: () => _controller.openPendingDues(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 22),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const AppText(
+                        'Fees Expiring in 3 Days',
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      GestureDetector(
+                        onTap: () => _controller.openExpiringSoon(context),
+                        child: AppText(
+                          '${data.expiringIn3DaysCount} Members',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.primaryOrange,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  if (data.expiringMembers.isEmpty)
+                    const AppCard(
+                      width: double.infinity,
+                      child: Center(
+                        child: AppText(
+                          'No fees expiring in the next 3 days',
+                          fontSize: 13,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  else
+                    for (int i = 0; i < data.expiringMembers.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 10),
+                      _ExpiringMemberCard(
+                        item: data.expiringMembers[i],
+                        onCardTap: () => _controller.openMemberDetail(
+                          context,
+                          data.expiringMembers[i].id,
+                        ),
+                        onRenewTap: () => _controller.openFeeRenewal(
+                          context,
+                          data.expiringMembers[i].id,
+                        ),
+                      ),
+                    ],
                 ],
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _StatSummaryCard(
-                      value: '6',
-                      label: 'Expiring\nin 3 Days',
-                      valueColor: AppColors.primaryOrange,
-                      onTap: () =>
-                          Navigator.pushNamed(context, AppRoutes.expiringSoon),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _StatSummaryCard(
-                      value: '2',
-                      label: '3-Mo\nRe-Admission',
-                      valueColor: AppColors.textPrimary,
-                      onTap: () => Navigator.pushNamed(
-                        context,
-                        AppRoutes.removedMembers,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _StatSummaryCard(
-                      value: '4',
-                      label: 'Pending',
-                      valueColor: AppColors.errorRed,
-                      onTap: () =>
-                          Navigator.pushNamed(context, AppRoutes.pendingDues),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const AppText(
-                    'Fees Expiring in 3 Days',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  GestureDetector(
-                    onTap: () =>
-                        Navigator.pushNamed(context, AppRoutes.expiringSoon),
-                    child: const AppText(
-                      '6 Members',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primaryOrange,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              const _ExpiringMemberCard(
-                initials: 'RK',
-                name: 'Rohan Kulkarni',
-                plan: 'Monthly',
-                expiryText: 'Expires Tomorrow',
-              ),
-              const SizedBox(height: 10),
-              const _ExpiringMemberCard(
-                initials: 'AS',
-                name: 'Ananya Sharma',
-                plan: 'Quarterly',
-                expiryText: '2 Days Left',
-              ),
-              const SizedBox(height: 10),
-              const _ExpiringMemberCard(
-                initials: 'VN',
-                name: 'Vikram Nair',
-                plan: 'Monthly + PT',
-                expiryText: '3 Days Left',
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => Navigator.pushNamed(context, AppRoutes.addMember),
+        onPressed: () => showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (context) => const AddNewPersonSheet(),
+        ),
+        
         backgroundColor: AppColors.primaryOrange,
         foregroundColor: AppColors.textPrimary,
         shape: const CircleBorder(),
         child: const Icon(Icons.add),
       ),
-      bottomNavigationBar: const _DashboardBottomBar(),
+      bottomNavigationBar: _DashboardBottomBar(
+        onMembersTap: () => _controller.openMembersList(context),
+        onAttendanceTap: () => _controller.openAttendance(context),
+        onTrainersTap: () => _controller.openSettings(context),
+      ),
     );
   }
 }
 
 class _DashboardHeader extends StatelessWidget {
-  const _DashboardHeader();
+  final String gymName;
+  final int activeMembersCount;
+  final VoidCallback onSearchTap;
+  final VoidCallback onSettingsTap;
+
+  const _DashboardHeader({
+    required this.gymName,
+    required this.activeMembersCount,
+    required this.onSearchTap,
+    required this.onSettingsTap,
+  });
 
   // Top header-il gym logo, peru, active count, search/settings buttons build cheyyan.
   @override
@@ -242,20 +297,20 @@ class _DashboardHeader extends StatelessWidget {
           fit: BoxFit.contain,
         ),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AppText(
-                'IRON PULSE GYM',
+                gymName,
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
                 letterSpacing: 0.8,
                 maxLines: 1,
               ),
-              SizedBox(height: 2),
+              const SizedBox(height: 2),
               AppText(
-                '142 Active Members • Offline',
+                '$activeMembersCount Active Members • Offline',
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
                 color: AppColors.successGreen,
@@ -266,12 +321,12 @@ class _DashboardHeader extends StatelessWidget {
         ),
         _HeaderIconButton(
           icon: Icons.search,
-          onTap: () => Navigator.pushNamed(context, AppRoutes.membersList),
+          onTap: onSearchTap,
         ),
         const SizedBox(width: 8),
         _HeaderIconButton(
           icon: Icons.settings_outlined,
-          onTap: () => Navigator.pushNamed(context, AppRoutes.settings),
+          onTap: onSettingsTap,
         ),
       ],
     );
@@ -344,16 +399,14 @@ class _StatSummaryCard extends StatelessWidget {
 }
 
 class _ExpiringMemberCard extends StatelessWidget {
-  final String initials;
-  final String name;
-  final String plan;
-  final String expiryText;
+  final ExpiringMemberItem item;
+  final VoidCallback onCardTap;
+  final VoidCallback onRenewTap;
 
   const _ExpiringMemberCard({
-    required this.initials,
-    required this.name,
-    required this.plan,
-    required this.expiryText,
+    required this.item,
+    required this.onCardTap,
+    required this.onRenewTap,
   });
 
   // Fee expire aakan pokunna oro member card-um (call icon + Renew button) build cheyyan.
@@ -361,7 +414,7 @@ class _ExpiringMemberCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      onTap: () => Navigator.pushNamed(context, AppRoutes.memberDetail),
+      onTap: onCardTap,
       child: Row(
         children: [
           AppCard(
@@ -373,7 +426,7 @@ class _ExpiringMemberCard extends StatelessWidget {
             borderColor: AppColors.primaryOrange.withValues(alpha: 0.35),
             child: Center(
               child: AppText(
-                initials,
+                item.initials,
                 fontSize: 13,
                 fontWeight: FontWeight.bold,
                 color: AppColors.primaryOrange,
@@ -386,29 +439,18 @@ class _ExpiringMemberCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AppText(
-                  name,
+                  item.name,
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   maxLines: 1,
                 ),
                 const SizedBox(height: 3),
-                Row(
-                  children: [
-                    AppText(
-                      '$plan • ',
-                      fontSize: 11,
-                      color: AppColors.textSecondary,
-                    ),
-                    Flexible(
-                      child: AppText(
-                        expiryText,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.primaryOrange,
-                        maxLines: 1,
-                      ),
-                    ),
-                  ],
+                AppText(
+                  item.subtitle,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.primaryOrange,
+                  maxLines: 1,
                 ),
               ],
             ),
@@ -437,8 +479,7 @@ class _ExpiringMemberCard extends StatelessWidget {
             borderRadius: 18,
             fontSize: 12,
             padding: const EdgeInsets.symmetric(horizontal: 10),
-            onPressed: () =>
-                Navigator.pushNamed(context, AppRoutes.feeRenewal),
+            onPressed: onRenewTap,
           ),
         ],
       ),
@@ -447,7 +488,15 @@ class _ExpiringMemberCard extends StatelessWidget {
 }
 
 class _DashboardBottomBar extends StatelessWidget {
-  const _DashboardBottomBar();
+  final VoidCallback onMembersTap;
+  final VoidCallback onAttendanceTap;
+  final VoidCallback onTrainersTap;
+
+  const _DashboardBottomBar({
+    required this.onMembersTap,
+    required this.onAttendanceTap,
+    required this.onTrainersTap,
+  });
 
   // Members, Attendance, Trainers navigation ullla bottom bar build cheyyan.
   @override
@@ -467,24 +516,21 @@ class _DashboardBottomBar extends StatelessWidget {
                 child: _BottomNavItem(
                   icon: Icons.people_outline,
                   label: 'Members',
-                  onTap: () =>
-                      Navigator.pushNamed(context, AppRoutes.membersList),
+                  onTap: onMembersTap,
                 ),
               ),
               Expanded(
                 child: _BottomNavItem(
                   icon: Icons.event_available_outlined,
                   label: 'Attendance',
-                  onTap: () =>
-                      Navigator.pushNamed(context, AppRoutes.attendance),
+                  onTap: onAttendanceTap,
                 ),
               ),
               Expanded(
                 child: _BottomNavItem(
                   icon: Icons.groups_outlined,
                   label: 'Trainers',
-                  onTap: () =>
-                      Navigator.pushNamed(context, AppRoutes.settings),
+                  onTap: onTrainersTap,
                 ),
               ),
             ],
