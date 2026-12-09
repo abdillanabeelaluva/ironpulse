@@ -40,9 +40,9 @@ class HiveService {
   static bool get isRegistered =>
       settingsBox.get('is_registered', defaultValue: false) == true;
 
-  // App lock enable cheythittundo enn check cheyyan ('is_lock_enabled' value edukkan).
+  // App lock enable cheythittundo enn check cheyyan (default true, user disable cheyyathidatholam).
   static bool get isLockEnabled =>
-      settingsBox.get('is_lock_enabled', defaultValue: false) == true;
+      settingsBox.get('is_lock_enabled', defaultValue: true) == true;
 
   // App lock on/off status Hive settingsBox-il save cheyyan.
   static Future<void> setLockEnabled(bool value) async =>

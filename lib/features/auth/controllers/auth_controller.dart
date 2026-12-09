@@ -197,11 +197,15 @@ class AuthController with WidgetsBindingObserver {
     final isValid = formKey.currentState?.validate() ?? true;
     if (!isValid) return;
 
+    final supported = hasDeviceLock.value || await checkDeviceLock();
+    final lockEnabled =
+        supported && (hasDeviceLock.value ? isLockEnabled.value : true);
+
     await HiveService.saveGymSetup(
       gymName: _resolvedGymName,
       monthlyRate: _resolvedMonthlyRate,
       reAdmissionRule: reAdmissionRule.value,
-      isLockEnabled: hasDeviceLock.value && isLockEnabled.value,
+      isLockEnabled: lockEnabled,
     );
 
     _cleanupObserver();
