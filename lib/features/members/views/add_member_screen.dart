@@ -205,6 +205,13 @@ class AddEditMemberScreen extends StatelessWidget {
                                   )
                                 : null,
                           ),
+                          child: (photoPath == null || photoPath!.isEmpty)
+                              ? const Icon(
+                                  Icons.person_outline,
+                                  color: AppColors.primaryOrange,
+                                  size: 32,
+                                )
+                              : null,
                         ),
                         Positioned(
                           right: -2,

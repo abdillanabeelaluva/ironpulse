@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:ironpulse/core/constants/app_enums.dart';
 import 'package:ironpulse/core/database/hive_service.dart';
 import 'package:ironpulse/features/members/models/member_model.dart';
@@ -12,6 +13,8 @@ class MemberController extends ChangeNotifier {
   final TextEditingController allergiesController = TextEditingController();
   final TextEditingController injuryController = TextEditingController();
   final TextEditingController amountPaidController = TextEditingController();
+
+  final ImagePicker _imagePicker = ImagePicker();
 
   // Form States (Default null & 0)
   String? photoPath;
@@ -109,6 +112,31 @@ class MemberController extends ChangeNotifier {
   void setPhotoPath(String? path) {
     photoPath = path;
     notifyListeners();
+  }
+
+  // Camera-il ninnum optional member photo capture cheyyan.
+  Future<void> pickPhotoFromCamera() => _pickPhoto(ImageSource.camera);
+
+  // Gallery-il ninnum optional member photo choose cheyyan.
+  Future<void> pickPhotoFromGallery() => _pickPhoto(ImageSource.gallery);
+
+  // Select cheytha member photo remove cheyyan.
+  void clearPhoto() => setPhotoPath(null);
+
+  // ImagePicker vazhi optional photo eduthu path save cheyyan (illengilum form submit aakum).
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final XFile? file = await _imagePicker.pickImage(
+        source: source,
+        imageQuality: 80,
+        maxWidth: 1080,
+      );
+      if (file != null) {
+        setPhotoPath(file.path);
+      }
+    } catch (_) {
+      // Photo optional aayath kond error vannalum form submit cheyyunnath block aavilla.
+    }
   }
 
   // Blood group chip select/unselect cheyyan.
