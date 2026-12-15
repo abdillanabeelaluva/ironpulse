@@ -9,6 +9,7 @@ class ConfirmDialog extends StatelessWidget {
   final String confirmText;
   final String cancelText;
   final Color confirmColor;
+  final Color backgroundColor;
 
   const ConfirmDialog({
     super.key,
@@ -17,6 +18,7 @@ class ConfirmDialog extends StatelessWidget {
     this.confirmText = 'Confirm',
     this.cancelText = 'Cancel',
     this.confirmColor = AppColors.errorRed,
+    this.backgroundColor = AppColors.cardSurface,
   });
 
   // Dark confirmation popup dialog screen-il kaanikkanum user choice (true/false) return cheyyanum.
@@ -27,6 +29,7 @@ class ConfirmDialog extends StatelessWidget {
     String confirmText = 'Confirm',
     String cancelText = 'Cancel',
     Color confirmColor = AppColors.errorRed,
+    Color backgroundColor = AppColors.cardSurface,
   }) async {
     final result = await showDialog<bool>(
       context: context,
@@ -36,6 +39,7 @@ class ConfirmDialog extends StatelessWidget {
         confirmText: confirmText,
         cancelText: cancelText,
         confirmColor: confirmColor,
+        backgroundColor: backgroundColor,
       ),
     );
     return result ?? false;
@@ -45,7 +49,7 @@ class ConfirmDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      backgroundColor: AppColors.cardSurface,
+      backgroundColor: backgroundColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: AppColors.border),

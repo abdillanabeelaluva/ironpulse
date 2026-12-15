@@ -94,38 +94,41 @@ class AppButton extends StatelessWidget {
       borderRadius: BorderRadius.circular(borderRadius),
     );
     final resolvedPadding =
-        padding ?? const EdgeInsets.symmetric(horizontal: 16);
+        padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 10);
 
-    return SizedBox(
-      width: width,
-      height: height,
-      child: isOutlined
-          ? OutlinedButton(
-              onPressed: isLoading ? null : onPressed,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: resolvedTextColor,
-                side: BorderSide(color: color),
-                padding: resolvedPadding,
-                minimumSize: Size.zero,
-                shape: shape,
+    // System font size koodumbol button text clip/overflow aakathirikkan minHeight use cheyyunnu.
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: height),
+      child: SizedBox(
+        width: width,
+        child: isOutlined
+            ? OutlinedButton(
+                onPressed: isLoading ? null : onPressed,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: resolvedTextColor,
+                  side: BorderSide(color: color),
+                  padding: resolvedPadding,
+                  minimumSize: Size(0, height),
+                  shape: shape,
+                ),
+                child: content,
+              )
+            : ElevatedButton(
+                onPressed: isLoading ? null : onPressed,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: color,
+                  foregroundColor: resolvedTextColor,
+                  elevation: 0,
+                  padding: resolvedPadding,
+                  minimumSize: Size(0, height),
+                  side: color == AppColors.cardSurface
+                      ? const BorderSide(color: AppColors.border)
+                      : null,
+                  shape: shape,
+                ),
+                child: content,
               ),
-              child: content,
-            )
-          : ElevatedButton(
-              onPressed: isLoading ? null : onPressed,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: color,
-                foregroundColor: resolvedTextColor,
-                elevation: 0,
-                padding: resolvedPadding,
-                minimumSize: Size.zero,
-                side: color == AppColors.cardSurface
-                    ? const BorderSide(color: AppColors.border)
-                    : null,
-                shape: shape,
-              ),
-              child: content,
-            ),
+      ),
     );
   }
 }

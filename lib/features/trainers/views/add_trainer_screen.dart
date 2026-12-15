@@ -204,23 +204,26 @@ class AddEditTrainerScreen extends StatelessWidget {
             const SizedBox(height: 6),
             AppCard(
               padding: const EdgeInsets.all(4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _TrainerRoleOption(
-                      label: 'Personal Trainer',
-                      isSelected: isPersonalTrainer,
-                      onTap: () => onRoleChanged?.call(true),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _TrainerRoleOption(
+                        label: 'Personal Trainer',
+                        isSelected: isPersonalTrainer,
+                        onTap: () => onRoleChanged?.call(true),
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: _TrainerRoleOption(
-                      label: 'Normal Trainer',
-                      isSelected: !isPersonalTrainer,
-                      onTap: () => onRoleChanged?.call(false),
+                    Expanded(
+                      child: _TrainerRoleOption(
+                        label: 'Normal Trainer',
+                        isSelected: !isPersonalTrainer,
+                        onTap: () => onRoleChanged?.call(false),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -275,12 +278,14 @@ class _TrainerRoleOption extends StatelessWidget {
       borderRadius: 9,
       color: isSelected ? AppColors.primaryOrange : Colors.transparent,
       borderColor: Colors.transparent,
-      padding: const EdgeInsets.symmetric(vertical: 11),
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
       onTap: onTap,
       child: Center(
         child: AppText(
           label,
           fontSize: 12.5,
+          textAlign: TextAlign.center,
+          maxLines: 2,
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
           color: isSelected ? AppColors.background : AppColors.textSecondary,
         ),

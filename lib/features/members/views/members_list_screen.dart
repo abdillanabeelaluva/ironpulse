@@ -1,28 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:ironpulse/core/theme/app_theme.dart';
-import 'package:ironpulse/core/widgets/widgets.dart';
+import 'package:ironpulse/features/members/views/members_directory_screen.dart';
 
 class MembersListScreen extends StatelessWidget {
   const MembersListScreen({super.key});
 
-  // Members list screen placeholder UI build cheyyan.
+  // Existing membersList route-il Members Directory UI render cheyyan.
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const AppText(
-          'Members',
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-      body: const Center(
-        child: AppText(
-          'Members List Screen',
-          fontSize: 16,
-          color: AppColors.textSecondary,
-        ),
-      ),
-    );
+    return const MembersDirectoryScreen();
   }
 }

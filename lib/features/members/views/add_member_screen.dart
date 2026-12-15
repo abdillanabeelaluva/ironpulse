@@ -2,9 +2,11 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:ironpulse/core/constants/enums.dart';
+import 'package:ironpulse/core/services/whatsapp_service.dart';
 import 'package:ironpulse/core/theme/app_theme.dart';
 import 'package:ironpulse/core/widgets/widgets.dart';
 
+// Add / Edit Gym Member screen UI render cheyyunna pure StatelessWidget.
 class AddEditMemberScreen extends StatelessWidget {
   // Header & Photo Options
   final String title;
@@ -106,6 +108,39 @@ class AddEditMemberScreen extends StatelessWidget {
     this.isSaving = false,
     this.onSaveTap,
   });
+
+  // Save member screen pop cheythu success snackbar-um puthiya member-nu WhatsApp receipt URI-um launch cheyyan.
+  static Future<void> completeSaveAndOpenWhatsApp(
+    BuildContext context, {
+    required String successMessage,
+    Uri? whatsappUri,
+  }) async {
+    if (!context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor: AppColors.successGreen,
+          content: AppText(successMessage),
+        ),
+      );
+    Navigator.of(context).pop(true);
+
+    if (whatsappUri == null) return;
+    final opened = await WhatsappService.openWhatsApp(whatsappUri);
+
+    if (!opened && messenger.mounted) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            backgroundColor: AppColors.errorRed,
+            content: AppText('Could not open WhatsApp'),
+          ),
+        );
+    }
+  }
 
   // Add/Edit gym member screeninte full UI form build cheyyan.
   @override
@@ -359,21 +394,24 @@ class AddEditMemberScreen extends StatelessWidget {
               color: AppColors.textSecondary,
             ),
             const SizedBox(height: 6),
-            Row(
-              children: [
-                for (int i = 0; i < fitnessGoalOptions.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 8),
-                  Expanded(
-                    child: _ChoiceChipCard(
-                      label: fitnessGoalOptions[i],
-                      isSelected:
-                          selectedFitnessGoal == fitnessGoalOptions[i],
-                      onTap: () =>
-                          onFitnessGoalChanged?.call(fitnessGoalOptions[i]),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (int i = 0; i < fitnessGoalOptions.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    Expanded(
+                      child: _ChoiceChipCard(
+                        label: fitnessGoalOptions[i],
+                        isSelected:
+                            selectedFitnessGoal == fitnessGoalOptions[i],
+                        onTap: () =>
+                            onFitnessGoalChanged?.call(fitnessGoalOptions[i]),
+                      ),
                     ),
-                  ),
+                  ],
                 ],
-              ],
+              ),
             ),
             const SizedBox(height: 8),
             const AppText(
@@ -447,11 +485,14 @@ class AddEditMemberScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        AppText(
-                          planFeeLabel,
-                          fontSize: 12.5,
-                          color: AppColors.textSecondary,
+                        Expanded(
+                          child: AppText(
+                            planFeeLabel,
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         AppText(
                           totalPlanFeeText,
                           fontSize: 13.5,
@@ -504,11 +545,14 @@ class AddEditMemberScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const AppText(
-                          'Balance Due',
-                          fontSize: 12.5,
-                          color: AppColors.textSecondary,
+                        const Expanded(
+                          child: AppText(
+                            'Balance Due',
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         AppCard(
                           borderRadius: 8,
                           color:
@@ -549,55 +593,68 @@ class AddEditMemberScreen extends StatelessWidget {
             const SizedBox(height: 6),
             AppCard(
               padding: const EdgeInsets.all(4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: AppCard(
-                      borderRadius: 9,
-                      color: isPersonalTraining
-                          ? AppColors.primaryOrange
-                          : Colors.transparent,
-                      borderColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      onTap: () => onTrainingTypeChanged?.call(true),
-                      child: Center(
-                        child: AppText(
-                          'Personal Training (PT)',
-                          fontSize: 12.5,
-                          fontWeight: isPersonalTraining
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          color: isPersonalTraining
-                              ? AppColors.background
-                              : AppColors.textSecondary,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: AppCard(
+                        borderRadius: 9,
+                        color: isPersonalTraining
+                            ? AppColors.primaryOrange
+                            : Colors.transparent,
+                        borderColor: Colors.transparent,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 11,
+                          horizontal: 6,
+                        ),
+                        onTap: () => onTrainingTypeChanged?.call(true),
+                        child: Center(
+                          child: AppText(
+                            'Personal Training (PT)',
+                            fontSize: 12.5,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            fontWeight: isPersonalTraining
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: isPersonalTraining
+                                ? AppColors.background
+                                : AppColors.textSecondary,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  Expanded(
-                    child: AppCard(
-                      borderRadius: 9,
-                      color: !isPersonalTraining
-                          ? AppColors.primaryOrange
-                          : Colors.transparent,
-                      borderColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(vertical: 11),
-                      onTap: () => onTrainingTypeChanged?.call(false),
-                      child: Center(
-                        child: AppText(
-                          'Normal',
-                          fontSize: 12.5,
-                          fontWeight: !isPersonalTraining
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                          color: !isPersonalTraining
-                              ? AppColors.background
-                              : AppColors.textSecondary,
+                    Expanded(
+                      child: AppCard(
+                        borderRadius: 9,
+                        color: !isPersonalTraining
+                            ? AppColors.primaryOrange
+                            : Colors.transparent,
+                        borderColor: Colors.transparent,
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 11,
+                          horizontal: 6,
+                        ),
+                        onTap: () => onTrainingTypeChanged?.call(false),
+                        child: Center(
+                          child: AppText(
+                            'Normal',
+                            fontSize: 12.5,
+                            textAlign: TextAlign.center,
+                            maxLines: 2,
+                            fontWeight: !isPersonalTraining
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: !isPersonalTraining
+                                ? AppColors.background
+                                : AppColors.textSecondary,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -669,7 +726,8 @@ class _ChoiceChipCard extends StatelessWidget {
         child: AppText(
           label,
           fontSize: 11.5,
-          maxLines: 1,
+          textAlign: TextAlign.center,
+          maxLines: 2,
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
           color: isSelected ? AppColors.primaryOrange : AppColors.textPrimary,
         ),
@@ -752,7 +810,7 @@ class _PaymentModeCard extends StatelessWidget {
           : AppColors.cardSurface,
       borderColor: isSelected ? AppColors.primaryOrange : AppColors.border,
       borderWidth: isSelected ? 1.5 : 1,
-      padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 12),
+      padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 10),
       onTap: onTap,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -763,13 +821,16 @@ class _PaymentModeCard extends StatelessWidget {
             color:
                 isSelected ? AppColors.primaryOrange : AppColors.textSecondary,
           ),
-          const SizedBox(width: 8),
-          AppText(
-            label,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color:
-                isSelected ? AppColors.primaryOrange : AppColors.textSecondary,
+          const SizedBox(width: 6),
+          Flexible(
+            child: AppText(
+              label,
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              maxLines: 1,
+              color:
+                  isSelected ? AppColors.primaryOrange : AppColors.textSecondary,
+            ),
           ),
         ],
       ),

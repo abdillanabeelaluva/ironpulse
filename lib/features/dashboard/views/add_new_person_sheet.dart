@@ -3,8 +3,14 @@ import 'package:ironpulse/core/routes/app_routes.dart';
 import 'package:ironpulse/core/theme/app_theme.dart';
 
 class AddNewPersonSheet extends StatelessWidget {
-  const AddNewPersonSheet({super.key});
+  final String gymName;
 
+  const AddNewPersonSheet({
+    super.key,
+    this.gymName = 'IRON PULSE GYM',
+  });
+
+  // Add New Person bottom sheet UI build cheyyan.
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -36,11 +42,11 @@ class AddNewPersonSheet extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'Add New Person',
                         style: TextStyle(
                           color: AppColors.textPrimary,
@@ -48,10 +54,10 @@ class AddNewPersonSheet extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      SizedBox(height: 6),
+                      const SizedBox(height: 6),
                       Text(
-                        'Choose a role to register offline in IRON PULSE GYM',
-                        style: TextStyle(
+                        'Choose a role to register offline in $gymName',
+                        style: const TextStyle(
                           color: AppColors.textSecondary,
                           fontSize: 13,
                           height: 1.4,
@@ -83,7 +89,11 @@ class AddNewPersonSheet extends StatelessWidget {
             ),
             const SizedBox(height: 22),
             InkWell(
-              onTap: () =>Navigator.popAndPushNamed(context, AppRoutes.addMember),
+              onTap: () {
+                final navigator = Navigator.of(context);
+                navigator.pop();
+                navigator.pushNamed(AppRoutes.addMember);
+              },
               borderRadius: BorderRadius.circular(16),
               child: const _RoleOptionCard(
                 icon: Icons.person_add_outlined,
@@ -93,8 +103,12 @@ class AddNewPersonSheet extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             InkWell(
-              onTap: () => Navigator.popAndPushNamed(context, AppRoutes.addTrainer),
-// Add Trainer route vannal ivide matti kodukkam
+              onTap: () {
+                final navigator = Navigator.of(context);
+                navigator.pop();
+                navigator.pushNamed(AppRoutes.addTrainer);
+              },
+              // Add Trainer route vannal ivide matti kodukkam
               borderRadius: BorderRadius.circular(16),
               child: const _RoleOptionCard(
                 icon: Icons.fitness_center,

@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:ironpulse/core/theme/app_theme.dart';
 import 'package:ironpulse/core/widgets/widgets.dart';
 import 'package:ironpulse/features/attendance/views/attendance_screen.dart';
+import 'package:ironpulse/features/auth/controllers/auth_controller.dart';
+import 'package:ironpulse/features/auth/controllers/onboarding_controller.dart';
 import 'package:ironpulse/features/auth/views/gym_setup_screen.dart';
 import 'package:ironpulse/features/auth/views/lock_screen.dart';
+import 'package:ironpulse/features/auth/views/onboarding_screen.dart';
 import 'package:ironpulse/features/auth/views/select_role_screen.dart';
 import 'package:ironpulse/features/auth/views/splash_screen.dart';
+import 'package:ironpulse/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:ironpulse/features/dashboard/views/dashboard_screen.dart';
 import 'package:ironpulse/features/fees/views/expiring_soon_screen.dart';
 import 'package:ironpulse/features/fees/views/fee_renewal_screen.dart';
@@ -13,6 +17,7 @@ import 'package:ironpulse/features/fees/views/pending_dues_screen.dart';
 import 'package:ironpulse/features/fees/views/revenue_screen.dart';
 import 'package:ironpulse/features/members/controllers/member_controller.dart';
 import 'package:ironpulse/features/members/views/add_member_screen.dart';
+import 'package:ironpulse/features/members/views/expired_members_screen.dart';
 import 'package:ironpulse/features/members/views/member_detail_screen.dart';
 import 'package:ironpulse/features/members/views/members_list_screen.dart';
 import 'package:ironpulse/features/members/views/removed_members_screen.dart';
@@ -25,6 +30,7 @@ class AppRoutes {
   AppRoutes._();
 
   static const String splash = '/splash';
+  static const String onboarding = '/onboarding';
   static const String gymSetup = '/gym-setup';
   static const String selectRole = '/select-role';
   static const String lock = '/lock';
@@ -32,6 +38,7 @@ class AppRoutes {
   static const String membersList = '/members-list';
   static const String addMember = '/add-member';
   static const String memberDetail = '/member-detail';
+  static const String expiredMembers = '/expired-members';
   static const String removedMembers = '/removed-members';
   static const String trainersList = '/trainers-list';
   static const String addTrainer = '/add-trainer';
@@ -44,15 +51,36 @@ class AppRoutes {
   static const String settings = '/settings';
 
   // Appile ella named routes-um athinte screens-um map cheyyanulla getter.
+  // Route arguments ModalRoute.of(context) depend cheyyathe settings.arguments vazhi pass cheyyan.
+  static Route<dynamic>? onGenerateRoute(RouteSettings settings) {
+    final args = settings.arguments;
+    switch (settings.name) {
+      case addMember:
+        return MaterialPageRoute<dynamic>(
+          settings: settings,
+          builder: (_) => _AddMemberRoute(memberId: args is String ? args : null),
+        );
+      case memberDetail:
+        return MaterialPageRoute<dynamic>(
+          settings: settings,
+          builder: (_) => MemberDetailScreen(
+            memberId: args is String ? args : null,
+          ),
+        );
+      default:
+        return null;
+    }
+  }
+
   static Map<String, WidgetBuilder> get routes => {
-        splash: (_) => SplashScreen(),
-        gymSetup: (_) => GymSetupScreen(),
+        splash: (_) => const _SplashRoute(),
+        onboarding: (_) => const _OnboardingRoute(),
+        gymSetup: (_) => const _GymSetupRoute(),
         selectRole: (_) => const SelectRoleScreen(),
         lock: (_) => const LockScreen(),
-        dashboard: (_) => DashboardScreen(),
+        dashboard: (_) => const _DashboardRoute(),
         membersList: (_) => const MembersListScreen(),
-        addMember: (_) => const _AddMemberRoute(),
-        memberDetail: (_) => const MemberDetailScreen(),
+        expiredMembers: (_) => const ExpiredMembersScreen(),
         removedMembers: (_) => const RemovedMembersScreen(),
         trainersList: (_) => const TrainersListScreen(),
         addTrainer: (_) => const _AddTrainerRoute(),
@@ -67,7 +95,9 @@ class AppRoutes {
 }
 
 class _AddMemberRoute extends StatefulWidget {
-  const _AddMemberRoute();
+  final String? memberId;
+
+  const _AddMemberRoute({this.memberId});
 
   // AddMemberRoute-inu state object create cheyyan.
   @override
@@ -77,11 +107,11 @@ class _AddMemberRoute extends StatefulWidget {
 class _AddMemberRouteState extends State<_AddMemberRoute> {
   late final MemberController _controller;
 
-  // Screen open aakumpol MemberController initialize cheyyan.
+  // Screen open aakumpol MemberController (optional memberId edit prefill sahitham) initialize cheyyan.
   @override
   void initState() {
     super.initState();
-    _controller = MemberController();
+    _controller = MemberController(memberId: widget.memberId);
   }
 
   // Screen close aakumpol MemberController dispose cheyyan.
@@ -91,27 +121,67 @@ class _AddMemberRouteState extends State<_AddMemberRoute> {
     super.dispose();
   }
 
-  // Save button click cheyyumpol member save cheythu result snackbar kaanikkan.
-  Future<void> _handleSave() async {
-    final error = await _controller.addMember();
-    if (!mounted) return;
-    if (error != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
+  // Result allengil error messages SnackBar vazhi kaanikkanulla helper.
+  void _showSnackBar(String message, Color backgroundColor) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
         SnackBar(
-          backgroundColor: AppColors.errorRed,
-          content: AppText(error),
+          backgroundColor: backgroundColor,
+          content: AppText(message),
         ),
+      );
+  }
+
+  // Save/Update button click cheyyumpol Add allengil dark ConfirmDialog confirmation-ode Update cheyyan.
+  Future<void> _handleSave() async {
+    if (_controller.isEditMode) {
+      final validationError = _controller.validateMemberForm();
+      if (validationError != null) {
+        _showSnackBar(validationError, AppColors.errorRed);
+        return;
+      }
+
+      final memberName = _controller.nameController.text.trim();
+      final confirmed = await ConfirmDialog.show(
+        context,
+        title: 'Update Member?',
+        message:
+            'Save new details for $memberName? Previous details will be overwritten.',
+        confirmText: 'Update',
+        cancelText: 'Cancel',
+        confirmColor: AppColors.primaryOrange,
+        backgroundColor: const Color(0xFF1C1C22),
+      );
+      if (!confirmed || !mounted) return;
+
+      final error = await _controller.updateMember();
+      if (!mounted) return;
+      if (error != null) {
+        _showSnackBar(error, AppColors.errorRed);
+        return;
+      }
+
+      await AddEditMemberScreen.completeSaveAndOpenWhatsApp(
+        context,
+        successMessage: 'Member details updated',
       );
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        backgroundColor: AppColors.successGreen,
-        content: AppText('Member saved successfully'),
-      ),
+    final error = await _controller.addMember();
+    if (!mounted) return;
+    if (error != null) {
+      _showSnackBar(error, AppColors.errorRed);
+      return;
+    }
+
+    final whatsappUri = _controller.consumePendingWhatsAppUri();
+    await AddEditMemberScreen.completeSaveAndOpenWhatsApp(
+      context,
+      successMessage: 'Member saved successfully',
+      whatsappUri: whatsappUri,
     );
-    Navigator.pop(context, true);
   }
 
   // Optional member photo edukkan Camera / Gallery sheet open cheyyan.
@@ -210,6 +280,8 @@ class _AddMemberRouteState extends State<_AddMemberRoute> {
       listenable: _controller,
       builder: (context, _) {
         return AddEditMemberScreen(
+          title: _controller.isEditMode ? 'Edit Member' : 'Add Gym Member',
+          subtitle: _controller.isEditMode ? 'Update Details & Plan' : null,
           photoPath: _controller.photoPath,
           onPickPhotoTap: _showPhotoPickerSheet,
           nameController: _controller.nameController,
@@ -240,6 +312,8 @@ class _AddMemberRouteState extends State<_AddMemberRoute> {
           trainerOptions: _controller.trainerOptions,
           selectedTrainer: _controller.selectedTrainer,
           onTrainerChanged: _controller.selectTrainer,
+          saveButtonText:
+              _controller.isEditMode ? 'Update Member' : 'Save Member',
           isSaving: _controller.isSaving,
           onSaveTap: _handleSave,
         );
@@ -281,5 +355,138 @@ class _AddTrainerRouteState extends State<_AddTrainerRoute> {
       isPersonalTrainer: _isPersonalTrainer,
       onRoleChanged: (isPt) => setState(() => _isPersonalTrainer = isPt),
     );
+  }
+}
+
+class _OnboardingRoute extends StatefulWidget {
+  const _OnboardingRoute();
+
+  // OnboardingRoute-inu state object create cheyyan.
+  @override
+  State<_OnboardingRoute> createState() => _OnboardingRouteState();
+}
+
+class _OnboardingRouteState extends State<_OnboardingRoute> {
+  late final OnboardingController _controller;
+
+  // Screen open aakumpol OnboardingController initialize cheyyan.
+  @override
+  void initState() {
+    super.initState();
+    _controller = OnboardingController();
+  }
+
+  // Screen close aakumpol OnboardingController dispose cheyyan.
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // OnboardingController-ne OnboardingScreen UI-umayi connect cheyyan.
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) {
+        return OnboardingScreen(controller: _controller);
+      },
+    );
+  }
+}
+
+class _SplashRoute extends StatefulWidget {
+  const _SplashRoute();
+
+  // SplashRoute-inu controller lifecycle manage cheyyan state object create cheyyan.
+  @override
+  State<_SplashRoute> createState() => _SplashRouteState();
+}
+
+class _SplashRouteState extends State<_SplashRoute> {
+  late final AuthController _controller;
+
+  // Splash screen open aakumpol AuthController initialize cheyyan.
+  @override
+  void initState() {
+    super.initState();
+    _controller = AuthController();
+  }
+
+  // Splash route unmount aakumpol AuthController clean aayi dispose cheyyan.
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // Stateful route-il ninnum pure SplashScreen UI render cheyyan.
+  @override
+  Widget build(BuildContext context) {
+    return SplashScreen(controller: _controller);
+  }
+}
+
+class _GymSetupRoute extends StatefulWidget {
+  const _GymSetupRoute();
+
+  // GymSetupRoute-inu AuthController lifecycle manage cheyyan state object create cheyyan.
+  @override
+  State<_GymSetupRoute> createState() => _GymSetupRouteState();
+}
+
+class _GymSetupRouteState extends State<_GymSetupRoute> {
+  late final AuthController _controller;
+
+  // Gym setup screen open aakumpol AuthController initialize cheyyan.
+  @override
+  void initState() {
+    super.initState();
+    _controller = AuthController();
+  }
+
+  // Gym setup screen unmount aakumpol AuthController-um observer-um dispose cheyyan.
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // Stateful route-il ninnum pure GymSetupScreen UI render cheyyan.
+  @override
+  Widget build(BuildContext context) {
+    return GymSetupScreen(controller: _controller);
+  }
+}
+
+class _DashboardRoute extends StatefulWidget {
+  const _DashboardRoute();
+
+  // DashboardRoute-inu DashboardController lifecycle manage cheyyan state object create cheyyan.
+  @override
+  State<_DashboardRoute> createState() => _DashboardRouteState();
+}
+
+class _DashboardRouteState extends State<_DashboardRoute> {
+  late final DashboardController _controller;
+
+  // Dashboard open aakumpol DashboardController initialize cheyyan.
+  @override
+  void initState() {
+    super.initState();
+    _controller = DashboardController();
+  }
+
+  // Dashboard unmount aakumpol DashboardController clean aayi dispose cheyyan.
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  // Stateful route-il ninnum pure DashboardScreen UI render cheyyan.
+  @override
+  Widget build(BuildContext context) {
+    return DashboardScreen(controller: _controller);
   }
 }

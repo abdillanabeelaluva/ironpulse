@@ -15,11 +15,11 @@ class AuthController with WidgetsBindingObserver {
   final TextEditingController gymNameController = TextEditingController(
     text: 'IRON PULSE GYM',
   );
+  final TextEditingController ownerNameController = TextEditingController();
   final TextEditingController monthlyRateController = TextEditingController(
     text: '1000',
   );
 
-  final ValueNotifier<bool> reAdmissionRule = ValueNotifier<bool>(true);
   final ValueNotifier<bool> hasDeviceLock = ValueNotifier<bool>(false);
   final ValueNotifier<bool> isLockEnabled = ValueNotifier<bool>(false);
   final ValueNotifier<bool> showUnlockRetry = ValueNotifier<bool>(false);
@@ -45,8 +45,11 @@ class AuthController with WidgetsBindingObserver {
     }
   }
 
-  // App open aakumpol gym setup, lock screen, allenkil dashboard-il ethilekk pokanam enn decide cheyyan.
+  // App open aakumpol onboarding, gym setup, lock screen, allenkil dashboard-il ethilekk pokanam enn decide cheyyan.
   static Future<String> checkInitialRoute() async {
+    if (!HiveService.isOnboardingDone) {
+      return AppRoutes.onboarding;
+    }
     if (!HiveService.isRegistered) {
       return AppRoutes.gymSetup;
     }
@@ -57,13 +60,18 @@ class AuthController with WidgetsBindingObserver {
     return supported ? AppRoutes.splash : AppRoutes.dashboard;
   }
 
-  // Splash screen thudangumpol 1 second splash kaanichittu setup, unlock prompt, allenkil dashboard-ilekk pokan.
+  // Splash screen thudangumpol 1 second splash kaanichittu onboarding, setup, unlock prompt, allenkil dashboard-ilekk pokan.
   Future<void> startSplashFlow(BuildContext context) async {
     if (_splashStarted) return;
     _splashStarted = true;
 
     await Future<void>.delayed(const Duration(seconds: 1));
     if (!context.mounted) return;
+
+    if (!HiveService.isOnboardingDone) {
+      Navigator.pushReplacementNamed(context, AppRoutes.onboarding);
+      return;
+    }
 
     if (!HiveService.isRegistered) {
       Navigator.pushReplacementNamed(context, AppRoutes.gymSetup);
@@ -139,8 +147,8 @@ class AuthController with WidgetsBindingObserver {
 
     await HiveService.saveGymSetup(
       gymName: _resolvedGymName,
+      ownerName: _resolvedOwnerName,
       monthlyRate: _resolvedMonthlyRate,
-      reAdmissionRule: reAdmissionRule.value,
       isLockEnabled: true,
     );
 
@@ -157,6 +165,12 @@ class AuthController with WidgetsBindingObserver {
     return trimmed.isEmpty ? 'IRON PULSE GYM' : trimmed;
   }
 
+  // Text field-il ninnu clean aaya owner name edukkan (empty aanenkil 'Owner' fallback).
+  String get _resolvedOwnerName {
+    final trimmed = ownerNameController.text.trim();
+    return trimmed.isEmpty ? 'Owner' : trimmed;
+  }
+
   // Text field-il ninnu monthly fee amount double aayi edukkan (invalid aanenkil 1000.0).
   double get _resolvedMonthlyRate =>
       double.tryParse(monthlyRateController.text.trim()) ?? 1000.0;
@@ -169,21 +183,24 @@ class AuthController with WidgetsBindingObserver {
     return null;
   }
 
-  // Monthly rate valid positive number aano enn validate cheyyan.
-  String? validateMonthlyRate(String? value) {
+  // Owner name field empty aano enn validate cheyyan.
+  String? validateOwnerName(String? value) {
     if (value == null || value.trim().isEmpty) {
-      return 'Monthly rate is required';
-    }
-    final parsed = double.tryParse(value.trim());
-    if (parsed == null || parsed <= 0) {
-      return 'Enter a valid rate';
+      return 'Owner name is required';
     }
     return null;
   }
 
-  // 3-month re-admission rule switch on/off cheyyan.
-  void toggleReAdmissionRule(bool value) {
-    reAdmissionRule.value = value;
+  // Monthly rate valid positive number aano enn validate cheyyan.
+  String? validateMonthlyRate(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Monthly fee is required';
+    }
+    final parsed = double.tryParse(value.trim());
+    if (parsed == null || parsed <= 0) {
+      return 'Enter a valid monthly fee';
+    }
+    return null;
   }
 
   // App lock preference on/off cheythu Hive-il save cheyyan (SettingsScreen-ilum upayogikkam).
@@ -192,7 +209,7 @@ class AuthController with WidgetsBindingObserver {
     await HiveService.setLockEnabled(enable);
   }
 
-  // Form validate cheythu setup details ellam Hive-il save cheythittu Dashboard-ilekk pokan.
+  // Form validate cheythu essential setup details ellam Hive-il save cheythittu Dashboard-ilekk pokan.
   Future<void> saveSetupAndLaunch(BuildContext context) async {
     final isValid = formKey.currentState?.validate() ?? true;
     if (!isValid) return;
@@ -203,8 +220,8 @@ class AuthController with WidgetsBindingObserver {
 
     await HiveService.saveGymSetup(
       gymName: _resolvedGymName,
+      ownerName: _resolvedOwnerName,
       monthlyRate: _resolvedMonthlyRate,
-      reAdmissionRule: reAdmissionRule.value,
       isLockEnabled: lockEnabled,
     );
 
@@ -252,6 +269,7 @@ class AuthController with WidgetsBindingObserver {
 
   // Lifecycle observer remove cheythu memory leak ozhivakkan.
   void _cleanupObserver() {
+    _setupContext = null;
     if (_isSetupInitialized) {
       WidgetsBinding.instance.removeObserver(this);
       _isSetupInitialized = false;
@@ -262,8 +280,8 @@ class AuthController with WidgetsBindingObserver {
   void dispose() {
     _cleanupObserver();
     gymNameController.dispose();
+    ownerNameController.dispose();
     monthlyRateController.dispose();
-    reAdmissionRule.dispose();
     hasDeviceLock.dispose();
     isLockEnabled.dispose();
     showUnlockRetry.dispose();

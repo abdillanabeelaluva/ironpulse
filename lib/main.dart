@@ -22,8 +22,17 @@ class MyApp extends StatelessWidget {
       title: 'IronPulse Gym',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
+      // Phone accessibility font size kootiyal app UI pottathirikkan text scale safe range-il clamp cheyyunnu.
+      builder: (context, child) {
+        return MediaQuery.withClampedTextScaling(
+          minScaleFactor: 0.85,
+          maxScaleFactor: 1.25,
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
       initialRoute: initialRoute,
       routes: AppRoutes.routes,
+      onGenerateRoute: AppRoutes.onGenerateRoute,
     );
   }
 }

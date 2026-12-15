@@ -4,11 +4,12 @@ import 'package:ironpulse/core/widgets/widgets.dart';
 import 'package:ironpulse/features/auth/controllers/auth_controller.dart';
 
 class GymSetupScreen extends StatelessWidget {
-  GymSetupScreen({super.key});
+  GymSetupScreen({super.key, AuthController? controller})
+      : _controller = controller ?? AuthController();
 
-  final AuthController _controller = AuthController();
+  final AuthController _controller;
 
-  // Gym setup form, lock status card, pinne launch button ulla UI build cheyyan.
+  // Quick first-time setup UI (Gym Name, Owner Name, Monthly Fee, App Lock) build cheyyan.
   @override
   Widget build(BuildContext context) {
     _controller.initSetup(context);
@@ -24,52 +25,26 @@ class GymSetupScreen extends StatelessWidget {
               children: [
                 Image.asset(
                   'assets/images/logo.png',
-                  width: 96,
-                  height: 96,
+                  width: 88,
+                  height: 88,
                   fit: BoxFit.contain,
                 ),
                 const SizedBox(height: 12),
-                AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  borderRadius: 20,
-                  color: AppColors.primaryOrange.withValues(alpha: 0.12),
-                  borderColor: AppColors.primaryOrange.withValues(alpha: 0.35),
-                  child: const AppText(
-                    '100% OFFLINE · OWNER SETUP',
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.primaryOrange,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-                const SizedBox(height: 12),
                 const AppText(
-                  'IRON PULSE GYM',
+                  'Gym Setup',
                   fontSize: 22,
                   fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
+                  letterSpacing: 0.6,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 6),
                 const AppText(
-                  'Configure your gym profile, default monthly fee, and re-admission policy stored locally on this device.',
-                  fontSize: 12,
+                  'Set up your gym profile and device lock',
+                  fontSize: 13,
                   color: AppColors.textSecondary,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: AppText(
-                    'Admin Setup',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 14),
                 AppTextField(
                   label: 'Gym Name',
                   hint: 'IRON PULSE GYM',
@@ -79,7 +54,15 @@ class GymSetupScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 14),
                 AppTextField(
-                  label: 'Default Monthly Rate',
+                  label: 'Owner Name',
+                  hint: 'Enter owner name',
+                  controller: _controller.ownerNameController,
+                  prefixIcon: Icons.person_outline,
+                  validator: _controller.validateOwnerName,
+                ),
+                const SizedBox(height: 14),
+                AppTextField(
+                  label: 'Default Monthly Fee',
                   hint: '1000',
                   controller: _controller.monthlyRateController,
                   prefixIcon: Icons.payments_outlined,
@@ -87,44 +70,7 @@ class GymSetupScreen extends StatelessWidget {
                   keyboardType: TextInputType.number,
                   validator: _controller.validateMonthlyRate,
                 ),
-                const SizedBox(height: 16),
-                ValueListenableBuilder<bool>(
-                  valueListenable: _controller.reAdmissionRule,
-                  builder: (context, isEnabled, _) {
-                    return AppCard(
-                      child: Row(
-                        children: [
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                AppText(
-                                  '3-Month Non-Payment Re-Admission Rule',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                SizedBox(height: 4),
-                                AppText(
-                                  'Automatically flag members unpaid for 90+ days for re-admission.',
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Switch(
-                            value: isEnabled,
-                            onChanged: _controller.toggleReAdmissionRule,
-                            activeThumbColor: AppColors.textPrimary,
-                            activeTrackColor: AppColors.primaryOrange,
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 18),
                 ValueListenableBuilder<bool>(
                   valueListenable: _controller.hasDeviceLock,
                   builder: (context, hasLock, _) {
@@ -157,7 +103,7 @@ class GymSetupScreen extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                       AppText(
-                                        'Phone Screen Lock Active',
+                                        'App Lock Active',
                                         fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                         color: lockEnabled
@@ -166,13 +112,14 @@ class GymSetupScreen extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 2),
                                       const AppText(
-                                        'Require phone lock on app launch',
+                                        'Protect with Fingerprint, PIN, Pattern, or Password',
                                         fontSize: 11,
                                         color: AppColors.textSecondary,
                                       ),
                                     ],
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Switch(
                                   value: lockEnabled,
                                   onChanged: _controller.toggleAppLock,
@@ -200,7 +147,7 @@ class GymSetupScreen extends StatelessWidget {
                               SizedBox(width: 10),
                               Expanded(
                                 child: AppText(
-                                  'Phone Screen Lock (Optional)',
+                                  'App Lock Security (Optional)',
                                   fontSize: 13,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -209,7 +156,7 @@ class GymSetupScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 6),
                           const AppText(
-                            'Protect your gym vault using your phone PIN, pattern, or fingerprint.',
+                            'Secure your app with your phone Fingerprint, PIN, Pattern, or Password.',
                             fontSize: 11,
                             color: AppColors.textSecondary,
                           ),
@@ -233,7 +180,7 @@ class GymSetupScreen extends StatelessWidget {
                     );
                   },
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 AppButton(
                   text: 'Launch Gym Dashboard',
                   trailingIcon: Icons.arrow_forward,

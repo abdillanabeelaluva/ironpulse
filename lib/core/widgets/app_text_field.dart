@@ -6,6 +6,7 @@ class AppTextField extends StatelessWidget {
   final String label;
   final String hint;
   final TextEditingController controller;
+  final FocusNode? focusNode;
   final IconData? prefixIcon;
   final Color? iconColor;
   final Widget? suffixIcon;
@@ -23,6 +24,7 @@ class AppTextField extends StatelessWidget {
     required this.label,
     required this.hint,
     required this.controller,
+    this.focusNode,
     this.prefixIcon,
     this.iconColor,
     this.suffixIcon,
@@ -50,6 +52,7 @@ class AppTextField extends StatelessWidget {
         const SizedBox(height: 6),
         TextFormField(
           controller: controller,
+          focusNode: focusNode,
           obscureText: obscureText,
           readOnly: readOnly,
           keyboardType: keyboardType,

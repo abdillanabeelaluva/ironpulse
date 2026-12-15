@@ -2,7 +2,6 @@ import 'package:hive_flutter/hive_flutter.dart';
 
 class HiveService {
   HiveService._();
-  
 
   static const String settingsBoxName = 'settings_box';
   static const String membersBoxName = 'members_box';
@@ -37,6 +36,14 @@ class HiveService {
   // Gym expenses data store/read cheyyanulla Hive box edukkan.
   static Box<dynamic> get expensesBox => Hive.box<dynamic>(expensesBoxName);
 
+  // Onboarding screens user kandu kazhinjo enn check cheyyan ('is_onboarding_done').
+  static bool get isOnboardingDone =>
+      settingsBox.get('is_onboarding_done', defaultValue: false) == true;
+
+  // Onboarding complete status Hive settingsBox-il save cheyyan.
+  static Future<void> setOnboardingDone(bool value) async =>
+      await settingsBox.put('is_onboarding_done', value);
+
   // Gym owner setup complete aayo enn check cheyyan ('is_registered' value edukkan).
   static bool get isRegistered =>
       settingsBox.get('is_registered', defaultValue: false) == true;
@@ -58,6 +65,15 @@ class HiveService {
     return 'IRON PULSE GYM';
   }
 
+  // Save cheytha owner name edukkan (illel default 'Owner' tharum).
+  static String get ownerName {
+    final value = settingsBox.get('owner_name', defaultValue: 'Owner');
+    if (value is String && value.trim().isNotEmpty) {
+      return value;
+    }
+    return 'Owner';
+  }
+
   // Default monthly gym fee rate Hive-il ninnu edukkan.
   static double get defaultMonthlyRate =>
       (settingsBox.get('default_monthly_rate', defaultValue: 1000.0) as num)
@@ -67,18 +83,22 @@ class HiveService {
   static bool get reAdmissionRule =>
       settingsBox.get('re_admission_rule', defaultValue: true) == true;
 
-  // Gym setup details ellam save cheythu 'is_registered' true aakki vekkan.
+  // Gym setup details ellam save cheythu 'is_registered' & 'is_onboarding_done' true aakki vekkan.
   static Future<void> saveGymSetup({
     required String gymName,
+    String? ownerName,
     required double monthlyRate,
-    required bool reAdmissionRule,
+    bool? reAdmissionRule,
     required bool isLockEnabled,
   }) async {
     await settingsBox.putAll({
       'gym_name': gymName,
+      if (ownerName != null && ownerName.trim().isNotEmpty)
+        'owner_name': ownerName.trim(),
       'default_monthly_rate': monthlyRate,
-      're_admission_rule': reAdmissionRule,
+      're_admission_rule': reAdmissionRule ?? HiveService.reAdmissionRule,
       'is_lock_enabled': isLockEnabled,
+      'is_onboarding_done': true,
       'is_registered': true,
     });
   }

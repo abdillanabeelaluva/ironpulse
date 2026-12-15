@@ -4,9 +4,10 @@ import 'package:ironpulse/core/widgets/widgets.dart';
 import 'package:ironpulse/features/auth/controllers/auth_controller.dart';
 
 class SplashScreen extends StatelessWidget {
-  SplashScreen({super.key});
+  SplashScreen({super.key, AuthController? controller})
+      : _controller = controller ?? AuthController();
 
-  final AuthController _controller = AuthController();
+  final AuthController _controller;
 
   // Splash logo UI-um 1 second kazhinju varunna unlock retry option-um build cheyyan.
   @override

@@ -1,11 +1,13 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:ironpulse/core/constants/app_enums.dart';
 import 'package:ironpulse/core/database/hive_service.dart';
+import 'package:ironpulse/core/services/whatsapp_service.dart';
 import 'package:ironpulse/features/members/models/member_model.dart';
 
+// Add/Edit member form-inte validation, Hive save, photo pick logic handle cheyyunna controller.
 class MemberController extends ChangeNotifier {
-  // Input Controllers
+  // Input Controllers — orikkal create cheythu screen build-il recreate cheyyaruth.
   final TextEditingController nameController = TextEditingController();
   final TextEditingController phoneController = TextEditingController();
   final TextEditingController weightController = TextEditingController();
@@ -13,8 +15,20 @@ class MemberController extends ChangeNotifier {
   final TextEditingController allergiesController = TextEditingController();
   final TextEditingController injuryController = TextEditingController();
   final TextEditingController amountPaidController = TextEditingController();
+  final FocusNode weightFocusNode = FocusNode();
+  final FocusNode heightFocusNode = FocusNode();
+  final ValueNotifier<int> bodyMetricsTick = ValueNotifier<int>(0);
 
   final ImagePicker _imagePicker = ImagePicker();
+
+  final String? editingMemberId;
+  MemberModel? _existingMember;
+  Map<dynamic, dynamic>? _existingRawMap;
+  double? _loadedTotalFee;
+  String? _loadedPlanName;
+  DateTime? _loadedJoinDate;
+  DateTime? _loadedExpiryDate;
+  bool _planModified = false;
 
   // Form States (Default null & 0)
   String? photoPath;
@@ -25,30 +39,135 @@ class MemberController extends ChangeNotifier {
   bool isPersonalTraining = false;
   String? selectedTrainer;
   bool isSaving = false;
+  Uri? _pendingWhatsAppUri;
 
   final List<int> availablePlanMonths = const [1, 3, 6, 12];
 
-  // Settings-ile defaultMonthlyRate vechu plan options list undakkan.
+  // Puthiya member save aayathinu shesham ready aaya WhatsApp receipt URI edukkan (consume cheythal clear aakum).
+  Uri? get pendingWhatsAppUri => _pendingWhatsAppUri;
+
+  // Pending WhatsApp receipt URI orikkal read cheythu clear cheyyan.
+  Uri? consumePendingWhatsAppUri() {
+    final uri = _pendingWhatsAppUri;
+    _pendingWhatsAppUri = null;
+    return uri;
+  }
+
+  // Puthiya member add cheyyanum allenkil memberId undengil Edit mode prefill cheyyanumulla constructor.
+  MemberController({String? memberId}) : editingMemberId = memberId {
+    weightController.addListener(_onBodyMetricsChanged);
+    heightController.addListener(_onBodyMetricsChanged);
+    if (memberId != null && memberId.trim().isNotEmpty) {
+      _loadExistingMember(memberId);
+    }
+  }
+
+  // Weight/Height type cheyyumpol BMI preview mathram refresh cheyyan (form fields rebuild cheyyilla).
+  void _onBodyMetricsChanged() {
+    bodyMetricsTick.value = bodyMetricsTick.value + 1;
+  }
+
+  // Weight, height text-il ninnu live BMI preview sentence undakkan.
+  String get liveBmiText {
+    final weight = double.tryParse(weightController.text.trim());
+    final height = double.tryParse(heightController.text.trim());
+    if (weight == null || height == null || weight <= 0 || height <= 0) {
+      return 'Enter weight and height to see BMI';
+    }
+    final bmi = weight / ((height / 100) * (height / 100));
+    return 'BMI ${bmi.toStringAsFixed(1)} • ${_bmiLabel(bmi)}';
+  }
+
+  // BMI number-ne category label aakki maattan.
+  String _bmiLabel(double bmi) {
+    if (bmi < 18.5) return 'Underweight';
+    if (bmi < 25) return 'Normal';
+    if (bmi < 30) return 'Overweight';
+    return 'Obese';
+  }
+
+  // Controller edit mode-il aano enn ariyanulla getter.
+  bool get isEditMode => _existingMember != null;
+
+  // Hive membersBox-il ninnu existing member details eduthu ella form fields-um auto-fill cheyyan.
+  void _loadExistingMember(String memberId) {
+    final raw = HiveService.membersBox.get(memberId);
+    if (raw is! Map) return;
+
+    final map = Map<dynamic, dynamic>.from(raw);
+    map['id'] ??= memberId;
+    final member = MemberModel.fromMap(map);
+
+    _existingRawMap = map;
+    _existingMember = member;
+    _loadedTotalFee = member.totalFee > 0 ? member.totalFee : null;
+    _loadedPlanName = member.planName.trim().isNotEmpty
+        ? member.planName.trim()
+        : null;
+    _loadedJoinDate = member.joinDate;
+    _loadedExpiryDate = member.expiryDate;
+    _planModified = false;
+
+    nameController.text = member.name;
+    phoneController.text = member.phone;
+    photoPath = member.photoPath;
+    weightController.text =
+        member.weight > 0 ? _formatNumberInput(member.weight) : '';
+    heightController.text =
+        member.height > 0 ? _formatNumberInput(member.height) : '';
+    selectedBloodGroup = member.bloodGroup;
+    allergiesController.text = member.allergies ?? '';
+    injuryController.text = member.injuryHistory ?? '';
+    selectedFitnessGoal = member.fitnessGoal;
+    selectedPlanMonths = member.planMonths;
+    amountPaidController.text =
+        member.amountPaid > 0 ? _formatNumberInput(member.amountPaid) : '';
+    selectedPaymentMode = member.paymentMode;
+    isPersonalTraining = member.isPersonalTraining;
+    selectedTrainer = member.assignedTrainer;
+  }
+
+  // Double value decimal illatha samayath clean integer string aakki format cheyyan.
+  String _formatNumberInput(double value) {
+    if (value == value.roundToDouble()) {
+      return value.toInt().toString();
+    }
+    return value.toString();
+  }
+
+  // Settings-ile defaultMonthlyRate vechu plan options list undakkan (edit mode custom plan preserve sahitham).
   List<String> get planOptions {
     final monthlyRate = HiveService.defaultMonthlyRate;
-    if (monthlyRate <= 0) return const [];
-    return availablePlanMonths.map((months) {
-      final fee = monthlyRate * months;
-      final label = months == 1 ? '1 Month' : '$months Months';
-      return '$label Standard — ${_formatCurrency(fee)}';
-    }).toList();
+    final List<String> options = monthlyRate <= 0
+        ? <String>[]
+        : availablePlanMonths.map((months) {
+            final fee = monthlyRate * months;
+            final label = months == 1 ? '1 Month' : '$months Months';
+            return '$label Standard — ${_formatCurrency(fee)}';
+          }).toList();
+
+    if (isEditMode &&
+        !_planModified &&
+        _loadedPlanName != null &&
+        !options.contains(_loadedPlanName)) {
+      options.insert(0, _loadedPlanName!);
+    }
+    return options;
   }
 
   // Select cheytha plan months-nu matching aaya dropdown label edukkan.
   String? get selectedPlanLabel {
     if (selectedPlanMonths == null) return null;
+    if (isEditMode && !_planModified && _loadedPlanName != null) {
+      return _loadedPlanName;
+    }
     final fee = HiveService.defaultMonthlyRate * selectedPlanMonths!;
     final label =
         selectedPlanMonths == 1 ? '1 Month' : '$selectedPlanMonths Months';
     return '$label Standard — ${_formatCurrency(fee)}';
   }
 
-  // Hive trainersBox-il ninnum active trainers list edukkan.
+  // Hive trainersBox-il ninnum active trainers list edukkan (assigned trainer preserve cheyyum).
   List<String> get trainerOptions {
     final trainers = <String>[];
     for (final raw in HiveService.trainersBox.values) {
@@ -59,12 +178,19 @@ class MemberController extends ChangeNotifier {
         }
       }
     }
+    final existingTrainer = selectedTrainer?.trim() ?? '';
+    if (existingTrainer.isNotEmpty && !trainers.contains(existingTrainer)) {
+      trainers.add(existingTrainer);
+    }
     return trainers;
   }
 
   // Select cheytha plan months anusarichu total fee calculate cheyyan.
   double get totalPlanFee {
     if (selectedPlanMonths == null) return 0;
+    if (isEditMode && !_planModified && _loadedTotalFee != null) {
+      return _loadedTotalFee!;
+    }
     return HiveService.defaultMonthlyRate * selectedPlanMonths!;
   }
 
@@ -81,7 +207,10 @@ class MemberController extends ChangeNotifier {
   // Select cheytha plan months vechu expiry date calculate cheyyan.
   DateTime? get calculatedExpiryDate {
     if (selectedPlanMonths == null) return null;
-    return _addMonths(DateTime.now(), selectedPlanMonths!);
+    if (isEditMode && !_planModified && _loadedExpiryDate != null) {
+      return _loadedExpiryDate;
+    }
+    return _addMonths(_loadedJoinDate ?? DateTime.now(), selectedPlanMonths!);
   }
 
   // Plan fee section title label build cheyyan.
@@ -157,8 +286,22 @@ class MemberController extends ChangeNotifier {
   void selectPlanByLabel(String? label) {
     if (label == null) {
       selectedPlanMonths = null;
+      _planModified = true;
+    } else if (isEditMode && !_planModified && label == _loadedPlanName) {
+      return;
     } else {
-      final index = planOptions.indexOf(label);
+      _planModified = true;
+      _loadedTotalFee = null;
+      _loadedPlanName = null;
+      final monthlyRate = HiveService.defaultMonthlyRate;
+      final standardOptions = monthlyRate <= 0
+          ? const <String>[]
+          : availablePlanMonths.map((months) {
+              final fee = monthlyRate * months;
+              final unit = months == 1 ? '1 Month' : '$months Months';
+              return '$unit Standard — ${_formatCurrency(fee)}';
+            }).toList();
+      final index = standardOptions.indexOf(label);
       selectedPlanMonths = index != -1 ? availablePlanMonths[index] : null;
     }
     notifyListeners();
@@ -190,8 +333,8 @@ class MemberController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Puthiya member-ne validate cheythu Hive membersBox & paymentsBox-il save cheyyan.
-  Future<String?> addMember() async {
+  // Member form-ile required fields validate cheythu error string (illenkil null) return cheyyan.
+  String? validateMemberForm() {
     final name = nameController.text.trim();
     final phone = phoneController.text.trim();
 
@@ -199,9 +342,54 @@ class MemberController extends ChangeNotifier {
     if (phone.isEmpty) return 'Please enter phone number';
     if (selectedPlanMonths == null) return 'Please select a membership plan';
     if (selectedPaymentMode == null) return 'Please select a payment mode';
+    if (amountPaid < 0) return 'Amount paid cannot be negative';
     if (amountPaid > totalPlanFee) {
       return 'Amount paid cannot exceed total plan fee';
     }
+    return null;
+  }
+
+  // Form values-il ninnu MemberModel object build cheyyan (Add & Update randinum shared helper).
+  MemberModel _buildMemberModel({
+    required String id,
+    required DateTime joinDate,
+    required DateTime expiryDate,
+    required String status,
+  }) {
+    return MemberModel(
+      id: id,
+      name: nameController.text.trim(),
+      phone: phoneController.text.trim(),
+      photoPath: photoPath,
+      weight: double.tryParse(weightController.text.trim()) ?? 0,
+      height: double.tryParse(heightController.text.trim()) ?? 0,
+      bloodGroup: selectedBloodGroup,
+      allergies: allergiesController.text.trim().isEmpty
+          ? null
+          : allergiesController.text.trim(),
+      injuryHistory: injuryController.text.trim().isEmpty
+          ? null
+          : injuryController.text.trim(),
+      fitnessGoal: selectedFitnessGoal,
+      planMonths: selectedPlanMonths!,
+      planName: selectedPlanLabel ?? '',
+      totalFee: totalPlanFee,
+      amountPaid: amountPaid,
+      balanceDue: balanceDue,
+      paymentMode: selectedPaymentMode,
+      joinDate: joinDate,
+      expiryDate: expiryDate,
+      isPersonalTraining: isPersonalTraining,
+      assignedTrainer: isPersonalTraining ? selectedTrainer : null,
+      status: status,
+    );
+  }
+
+  // Puthiya member-ne validate cheythu Hive membersBox & paymentsBox-il save cheythu WhatsApp receipt URI ready aakkan.
+  Future<String?> addMember() async {
+    _pendingWhatsAppUri = null;
+    final validationError = validateMemberForm();
+    if (validationError != null) return validationError;
 
     isSaving = true;
     notifyListeners();
@@ -211,31 +399,10 @@ class MemberController extends ChangeNotifier {
       final memberId = 'MEM_${now.millisecondsSinceEpoch}';
       final expiry = _addMonths(now, selectedPlanMonths!);
 
-      final member = MemberModel(
+      final member = _buildMemberModel(
         id: memberId,
-        name: name,
-        phone: phone,
-        photoPath: photoPath,
-        weight: double.tryParse(weightController.text.trim()) ?? 0,
-        height: double.tryParse(heightController.text.trim()) ?? 0,
-        bloodGroup: selectedBloodGroup,
-        allergies: allergiesController.text.trim().isEmpty
-            ? null
-            : allergiesController.text.trim(),
-        injuryHistory: injuryController.text.trim().isEmpty
-            ? null
-            : injuryController.text.trim(),
-        fitnessGoal: selectedFitnessGoal,
-        planMonths: selectedPlanMonths!,
-        planName: selectedPlanLabel ?? '',
-        totalFee: totalPlanFee,
-        amountPaid: amountPaid,
-        balanceDue: balanceDue,
-        paymentMode: selectedPaymentMode,
         joinDate: now,
         expiryDate: expiry,
-        isPersonalTraining: isPersonalTraining,
-        assignedTrainer: isPersonalTraining ? selectedTrainer : null,
         status: 'Active',
       );
 
@@ -257,11 +424,101 @@ class MemberController extends ChangeNotifier {
         });
       }
 
+      _pendingWhatsAppUri = buildAdmissionWhatsAppUri(
+        memberId: member.id,
+        name: member.name,
+        phone: member.phone,
+        planName: member.planName,
+        joinDate: member.joinDate,
+        expiryDate: member.expiryDate,
+        totalFee: member.totalFee,
+        paidAmount: member.amountPaid,
+        pendingAmount: member.balanceDue,
+        paymentMethod: member.paymentMode?.label,
+        isPersonalTraining: member.isPersonalTraining,
+        assignedTrainer: member.assignedTrainer,
+      );
+
       return null;
     } finally {
       isSaving = false;
       notifyListeners();
     }
+  }
+
+  // Edit mode-il ulla existing raw Hive map-il puthiya fields merge cheythu overwrite cheyyan (WhatsApp URI null aakum).
+  Future<String?> updateMember() async {
+    _pendingWhatsAppUri = null;
+    final existing = _existingMember;
+    if (existing == null) return 'Member record not found';
+
+    final validationError = validateMemberForm();
+    if (validationError != null) return validationError;
+
+    isSaving = true;
+    notifyListeners();
+
+    try {
+      final joinDate = _loadedJoinDate ?? existing.joinDate;
+      final expiryDate = _planModified
+          ? _addMonths(joinDate, selectedPlanMonths!)
+          : (_loadedExpiryDate ?? _addMonths(joinDate, selectedPlanMonths!));
+
+      final updatedMember = _buildMemberModel(
+        id: existing.id,
+        joinDate: joinDate,
+        expiryDate: expiryDate,
+        status: existing.status,
+      );
+
+      final latestRaw = HiveService.membersBox.get(existing.id);
+      final Map<String, dynamic> mergedMap;
+      if (latestRaw is Map) {
+        mergedMap = Map<String, dynamic>.from(latestRaw);
+      } else if (_existingRawMap != null) {
+        mergedMap = Map<String, dynamic>.from(_existingRawMap!);
+      } else {
+        mergedMap = <String, dynamic>{};
+      }
+      mergedMap.addAll(updatedMember.toMap());
+
+      await HiveService.membersBox.put(existing.id, mergedMap);
+      return null;
+    } finally {
+      isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  // Puthiya member admission receipt WhatsApp URI WhatsappService vazhi undakkan.
+  Uri buildAdmissionWhatsAppUri({
+    required String memberId,
+    required String name,
+    required String phone,
+    required String planName,
+    required DateTime joinDate,
+    required DateTime expiryDate,
+    required double totalFee,
+    required double paidAmount,
+    required double pendingAmount,
+    String? paymentMethod,
+    bool isPersonalTraining = false,
+    String? assignedTrainer,
+  }) {
+    return WhatsappService.buildAdmissionReceiptUri(
+      memberId: memberId,
+      name: name,
+      phone: phone,
+      planName: planName,
+      joinDate: joinDate,
+      expiryDate: expiryDate,
+      totalFee: totalFee,
+      paidAmount: paidAmount,
+      pendingAmount: pendingAmount,
+      paymentMethod: paymentMethod,
+      isPersonalTraining: isPersonalTraining,
+      assignedTrainer: assignedTrainer,
+    );
   }
 
   // Date-ilekk exact months kootti valid day return cheyyan.
