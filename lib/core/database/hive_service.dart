@@ -9,6 +9,10 @@ class HiveService {
   static const String trainersBoxName = 'trainers_box';
   static const String attendanceBoxName = 'attendance_box';
   static const String expensesBoxName = 'expenses_box';
+  static const String trainerPaymentsBoxName = 'trainer_payments_box';
+
+  static const String seasonThemeModeKey = 'season_theme_mode';
+  static const String lastFestiveThemeModeKey = 'last_festive_theme_mode';
 
   // Hive database initialize cheythu ella boxes um orumich open cheyyan.
   static Future<void> init() async {
@@ -20,8 +24,13 @@ class HiveService {
       Hive.openBox<dynamic>(trainersBoxName),
       Hive.openBox<dynamic>(attendanceBoxName),
       Hive.openBox<dynamic>(expensesBoxName),
+      Hive.openBox<dynamic>(trainerPaymentsBoxName),
     ]);
   }
+
+  // Trainer salary payment records box access cheyyanulla getter.
+  static Box<dynamic> get trainerPaymentsBox =>
+      Hive.box<dynamic>(trainerPaymentsBoxName);
 
   // Settings data store/read cheyyanulla Hive box edukkan.
   static Box<dynamic> get settingsBox => Hive.box<dynamic>(settingsBoxName);

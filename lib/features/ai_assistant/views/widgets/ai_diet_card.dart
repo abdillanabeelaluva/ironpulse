@@ -256,8 +256,8 @@ class _AiDietCardState extends State<AiDietCard>
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: AppColors.primaryOrange,
+                  borderSide: BorderSide(
+                    color: Theme.of(context).colorScheme.primary,
                     width: 1.4,
                   ),
                 ),
@@ -271,25 +271,32 @@ class _AiDietCardState extends State<AiDietCard>
 
   // Idle gradient CTA button allengil shimmer glow loading button render cheyyan.
   Widget _buildGenerateButton(bool isGenerating) {
+    final primaryAccent = Theme.of(context).colorScheme.primary;
+    final seasonColors = context.seasonColors;
+    final gradientEnd = seasonColors.isFestive
+        ? (Color.lerp(primaryAccent, seasonColors.secondaryAccent, 0.45) ??
+            primaryAccent)
+        : _gradientEndOrange;
+
     if (!isGenerating) {
       return Container(
         width: double.infinity,
         height: 50,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
             colors: [
-              AppColors.primaryOrange,
-              _gradientEndOrange,
+              primaryAccent,
+              gradientEnd,
             ],
           ),
-          boxShadow: const [
+          boxShadow: [
             BoxShadow(
-              color: Color(0x4DFF6B00),
+              color: primaryAccent.withValues(alpha: 0.30),
               blurRadius: 14,
-              offset: Offset(0, 4),
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -326,97 +333,100 @@ class _AiDietCardState extends State<AiDietCard>
       );
     }
 
-    return AnimatedBuilder(
-      animation: _shimmerController,
-      builder: (context, _) {
-        final t = _shimmerController.value;
-        final pulse = 0.5 * (1.0 + math.sin(t * 2.0 * math.pi));
-        final borderAlpha = 0.45 + (0.50 * pulse);
-        final sweepCenter = -1.6 + (3.2 * t);
-        final iconScale = 0.92 + (0.14 * pulse);
-        final iconAngle = 0.18 * math.sin(t * 2.0 * math.pi);
+    // Generating animation ticks ancestor scroll layers-ne dirty aakkathirikkan RepaintBoundary.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _shimmerController,
+        builder: (context, _) {
+          final t = _shimmerController.value;
+          final pulse = 0.5 * (1.0 + math.sin(t * 2.0 * math.pi));
+          final borderAlpha = 0.45 + (0.50 * pulse);
+          final sweepCenter = -1.6 + (3.2 * t);
+          final iconScale = 0.92 + (0.14 * pulse);
+          final iconAngle = 0.18 * math.sin(t * 2.0 * math.pi);
 
-        return AbsorbPointer(
-          child: Container(
-            width: double.infinity,
-            height: 50,
-            decoration: BoxDecoration(
-              color: _generatingBaseDark,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: AppColors.primaryOrange.withValues(alpha: borderAlpha),
-                width: 1.3,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primaryOrange.withValues(
-                    alpha: 0.14 + (0.16 * pulse),
-                  ),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
+          return AbsorbPointer(
+            child: Container(
+              width: double.infinity,
+              height: 50,
+              decoration: BoxDecoration(
+                color: _generatingBaseDark,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: primaryAccent.withValues(alpha: borderAlpha),
+                  width: 1.3,
                 ),
-              ],
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(13),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment(sweepCenter - 0.75, -0.25),
-                          end: Alignment(sweepCenter + 0.75, 0.25),
-                          colors: [
-                            Colors.transparent,
-                            AppColors.primaryOrange.withValues(alpha: 0.26),
-                            _gradientEndOrange.withValues(alpha: 0.14),
-                            Colors.transparent,
-                          ],
-                        ),
-                      ),
+                boxShadow: [
+                  BoxShadow(
+                    color: primaryAccent.withValues(
+                      alpha: 0.14 + (0.16 * pulse),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Transform.rotate(
-                          angle: iconAngle,
-                          child: Transform.scale(
-                            scale: iconScale,
-                            child: const Icon(
-                              Icons.auto_awesome,
-                              size: 20,
-                              color: _gradientEndOrange,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Flexible(
-                          child: AppText(
-                            'Crafting diet plan...',
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                            maxLines: 1,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        _PulseDot(phase: t),
-                        const SizedBox(width: 4),
-                        _PulseDot(phase: (t + 0.3) % 1.0),
-                      ],
-                    ),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
                   ),
                 ],
               ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(13),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment(sweepCenter - 0.75, -0.25),
+                            end: Alignment(sweepCenter + 0.75, 0.25),
+                            colors: [
+                              Colors.transparent,
+                              primaryAccent.withValues(alpha: 0.26),
+                              gradientEnd.withValues(alpha: 0.14),
+                              Colors.transparent,
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Transform.rotate(
+                            angle: iconAngle,
+                            child: Transform.scale(
+                              scale: iconScale,
+                              child: const Icon(
+                                Icons.auto_awesome,
+                                size: 20,
+                                color: _gradientEndOrange,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Flexible(
+                            child: AppText(
+                              'Crafting diet plan...',
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                              maxLines: 1,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _PulseDot(phase: t),
+                          const SizedBox(width: 4),
+                          _PulseDot(phase: (t + 0.3) % 1.0),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 
@@ -426,8 +436,9 @@ class _AiDietCardState extends State<AiDietCard>
     final plan = widget.dietPlan;
     final bool hasPlan = plan != null;
     final String badgeLabel = hasPlan ? 'AI Plan' : 'Ready';
-    final Color badgeColor =
-        hasPlan ? AppColors.primaryOrange : AppColors.textSecondary;
+    final Color badgeColor = hasPlan
+        ? Theme.of(context).colorScheme.primary
+        : AppColors.textSecondary;
 
     final String targetSummary =
         (plan?['targetSummary'] ?? '').toString().trim().isNotEmpty
@@ -648,7 +659,7 @@ class _MealSlotRow extends StatelessWidget {
           mealLabel,
           fontSize: 11.5,
           fontWeight: FontWeight.w600,
-          color: AppColors.primaryOrange,
+          color: Theme.of(context).colorScheme.primary,
         ),
         const SizedBox(height: 3),
         Text(
@@ -682,7 +693,10 @@ class _PulseDot extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AppColors.primaryOrange.withValues(alpha: 0.45 + 0.55 * intensity),
+        color: Theme.of(context)
+            .colorScheme
+            .primary
+            .withValues(alpha: 0.45 + 0.55 * intensity),
       ),
     );
   }

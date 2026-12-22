@@ -80,6 +80,9 @@ class _OnboardingSlideView extends StatelessWidget {
   // Oro onboarding slide-inteyum icon, title, subtitle centered aayi build cheyyan.
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final seasonColors = context.seasonColors;
+
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
@@ -94,15 +97,15 @@ class _OnboardingSlideView extends StatelessWidget {
                     width: 112,
                     height: 112,
                     decoration: BoxDecoration(
-                      color: AppColors.cardSurface,
+                      color: seasonColors.cardTint,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: AppColors.primaryOrange.withValues(alpha: 0.45),
+                        color: accentColor.withValues(alpha: 0.45),
                         width: 1.5,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: AppColors.primaryOrange.withValues(alpha: 0.16),
+                          color: accentColor.withValues(alpha: 0.16),
                           blurRadius: 28,
                           spreadRadius: 2,
                         ),
@@ -111,7 +114,7 @@ class _OnboardingSlideView extends StatelessWidget {
                     child: Icon(
                       slide.icon,
                       size: 52,
-                      color: AppColors.primaryOrange,
+                      color: accentColor,
                     ),
                   ),
                   const SizedBox(height: 36),
@@ -146,6 +149,9 @@ class _PageDotIndicator extends StatelessWidget {
   // Active page kaanikkunna animated dot indicator build cheyyan.
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final borderHighlight = context.seasonColors.borderHighlight;
+
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeInOut,
@@ -153,7 +159,7 @@ class _PageDotIndicator extends StatelessWidget {
       width: isActive ? 26 : 8,
       height: 8,
       decoration: BoxDecoration(
-        color: isActive ? AppColors.primaryOrange : AppColors.border,
+        color: isActive ? accentColor : borderHighlight,
         borderRadius: BorderRadius.circular(4),
       ),
     );

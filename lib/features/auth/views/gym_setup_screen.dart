@@ -93,7 +93,7 @@ class GymSetupScreen extends StatelessWidget {
                                       : Icons.lock_outline,
                                   color: lockEnabled
                                       ? AppColors.successGreen
-                                      : AppColors.primaryOrange,
+                                      : context.accentColor,
                                   size: 20,
                                 ),
                                 const SizedBox(width: 10),
@@ -137,15 +137,15 @@ class GymSetupScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
                               Icon(
                                 Icons.lock_open_outlined,
-                                color: AppColors.primaryOrange,
+                                color: context.accentColor,
                                 size: 20,
                               ),
-                              SizedBox(width: 10),
-                              Expanded(
+                              const SizedBox(width: 10),
+                              const Expanded(
                                 child: AppText(
                                   'App Lock Security (Optional)',
                                   fontSize: 13,
@@ -165,14 +165,14 @@ class GymSetupScreen extends StatelessWidget {
                             onPressed: _controller.openPhoneLockSettings,
                             style: TextButton.styleFrom(
                               padding: EdgeInsets.zero,
-                              foregroundColor: AppColors.primaryOrange,
+                              foregroundColor: context.accentColor,
                             ),
                             icon: const Icon(Icons.arrow_forward, size: 16),
-                            label: const AppText(
+                            label: AppText(
                               'Set Phone Screen Lock',
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.primaryOrange,
+                              color: context.accentColor,
                             ),
                           ),
                         ],

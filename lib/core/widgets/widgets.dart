@@ -3,3 +3,7 @@ export 'app_card.dart';
 export 'app_text.dart';
 export 'app_text_field.dart';
 export 'confirm_dialog.dart';
+export '../theme/seasonal_theme/overlays/christmas_accents.dart';
+export '../theme/seasonal_theme/overlays/fairy_lights_corner.dart';
+export '../theme/seasonal_theme/overlays/santa_floating_badge.dart';
+export '../theme/seasonal_theme/overlays/snowfall_overlay.dart';

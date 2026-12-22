@@ -73,7 +73,7 @@ class _MembersDirectoryScreenState extends State<MembersDirectoryScreen> {
           content: AppText('${member.name} moved to Removed Members'),
           action: SnackBarAction(
             label: 'Undo',
-            textColor: AppColors.primaryOrange,
+            textColor: context.accentColor,
             onPressed: () {
               _controller.undoRemove(member.id, previousMap);
             },
@@ -226,11 +226,11 @@ class _MembersDirectoryScreenState extends State<MembersDirectoryScreen> {
                         AppCard(
                           borderRadius: 20,
                           color: _controller.selectedFilterIndex == index
-                              ? AppColors.primaryOrange
+                              ? context.accentColor
                               : _cardDark,
                           borderColor: _controller.selectedFilterIndex == index
-                              ? AppColors.primaryOrange
-                              : AppColors.border,
+                              ? context.accentColor
+                              : context.seasonColors.borderHighlight,
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 7,
@@ -357,8 +357,8 @@ class _DirectoryHeader extends StatelessWidget {
           width: 38,
           height: 38,
           borderRadius: 19,
-          color: AppColors.primaryOrange,
-          borderColor: AppColors.primaryOrange,
+          color: Theme.of(context).colorScheme.primary,
+          borderColor: Theme.of(context).colorScheme.primary,
           borderWidth: 0,
           padding: EdgeInsets.zero,
           onTap: onAddTap,
@@ -407,14 +407,15 @@ class _CategoryTabsRow extends StatelessWidget {
                       .clamp(0.0, 1.0)
                   : selectedIndex.toDouble();
 
+          final Color accentColor = Theme.of(context).colorScheme.primary;
           final Color ptColor = Color.lerp(
-            AppColors.primaryOrange,
+            accentColor,
             AppColors.textSecondary,
             progress,
           )!;
           final Color normalColor = Color.lerp(
             AppColors.textSecondary,
-            AppColors.primaryOrange,
+            accentColor,
             progress,
           )!;
 
@@ -474,7 +475,7 @@ class _CategoryTabsRow extends StatelessWidget {
                   child: Container(
                     height: 3,
                     decoration: BoxDecoration(
-                      color: AppColors.primaryOrange,
+                      color: Theme.of(context).colorScheme.primary,
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -548,8 +549,8 @@ class _DirectorySearchBar extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(
-            color: AppColors.primaryOrange,
+          borderSide: BorderSide(
+            color: Theme.of(context).colorScheme.primary,
             width: 1.4,
           ),
         ),
@@ -675,7 +676,7 @@ class MemberDirectoryCard extends StatelessWidget {
                   Icons.edit_outlined,
                   color: isPlaceholder
                       ? AppColors.textSecondary
-                      : AppColors.primaryOrange,
+                      : Theme.of(context).colorScheme.primary,
                   size: 16,
                 ),
               ),

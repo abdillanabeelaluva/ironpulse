@@ -66,7 +66,7 @@ class AppTextField extends StatelessWidget {
             prefixIcon: prefixIcon != null
                 ? Icon(
                     prefixIcon,
-                    color: iconColor ?? AppColors.primaryOrange,
+                    color: iconColor ?? Theme.of(context).colorScheme.primary,
                     size: 20,
                   )
                 : null,

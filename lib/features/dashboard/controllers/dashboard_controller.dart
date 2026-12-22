@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:ironpulse/core/database/hive_service.dart';
@@ -5,6 +7,17 @@ import 'package:ironpulse/core/routes/app_routes.dart';
 import 'package:ironpulse/core/services/whatsapp_service.dart';
 import 'package:ironpulse/features/dashboard/models/dashboard_model.dart';
 import 'package:ironpulse/features/members/models/member_model.dart';
+
+// Hive-il ninnum calculate cheytha base snapshot oru dinathilekk memoize cheyyanulla internal class.
+class _DashboardHiveSnapshot {
+  final String dayKey;
+  final DashboardModel baseModel;
+
+  const _DashboardHiveSnapshot({
+    required this.dayKey,
+    required this.baseModel,
+  });
+}
 
 // DashboardScreen-ile ella Hive data reading, calculations, navigation enniva nadathunna controller.
 class DashboardController {
@@ -14,15 +27,89 @@ class DashboardController {
   // Top-ile search bar open aano closed aano enn UI-ye ariyikkanulla notifier.
   final ValueNotifier<bool> isSearchOpen = ValueNotifier<bool>(false);
 
-  // Hive boxes-ilum (settings, members, payments, trainers) search bar-ilum undakunna mattangal listen cheyyan.
-  Listenable get dashboardListenable => Listenable.merge([
-        HiveService.settingsBox.listenable(),
-        HiveService.membersBox.listenable(),
-        HiveService.paymentsBox.listenable(),
-        HiveService.trainersBox.listenable(),
-        searchController,
-        isSearchOpen,
-      ]);
+  // Hive boxes maattangal mathram notify cheyyanulla internal tick.
+  final ValueNotifier<int> _metricsTick = ValueNotifier<int>(0);
+
+  // Debounced search query maattangal mathram notify cheyyanulla internal tick.
+  final ValueNotifier<int> _searchTick = ValueNotifier<int>(0);
+
+  late final List<Listenable> _hiveListenables;
+  Timer? _searchDebounceTimer;
+  String _debouncedQuery = '';
+  _DashboardHiveSnapshot? _cachedSnapshot;
+  DashboardModel? _cachedFilterBase;
+  String? _cachedFilterQuery;
+  DashboardModel? _cachedFilteredModel;
+  bool _isDisposed = false;
+
+  // Constructor-il Hive boxes-um debounced search listener-um bind cheyyan.
+  DashboardController() {
+    _hiveListenables = <Listenable>[
+      HiveService.settingsBox.listenable(),
+      HiveService.membersBox.listenable(),
+      HiveService.paymentsBox.listenable(),
+      HiveService.trainersBox.listenable(),
+    ];
+    for (final listenable in _hiveListenables) {
+      listenable.addListener(_onHiveBoxChanged);
+    }
+    searchController.addListener(_onSearchTextChanged);
+  }
+
+  // Metrics/header UI-kku Hive data updates mathram listen cheyyan.
+  Listenable get metricsListenable => _metricsTick;
+
+  // Top search input visibility toggle mathram listen cheyyan.
+  Listenable get searchFieldListenable => isSearchOpen;
+
+  // Alert cards list-inu Hive updates-um debounced search-um orumich listen cheyyan.
+  Listenable get alertsListenable =>
+      Listenable.merge([_metricsTick, _searchTick]);
+
+  // Existing callers-nu backward-compatible combined listenable nalkan.
+  Listenable get dashboardListenable =>
+      Listenable.merge([_metricsTick, _searchTick, isSearchOpen]);
+
+  // Hive box-il enthankilum write nadannal cached dashboard snapshot invalidate cheyyan.
+  void _onHiveBoxChanged() {
+    if (_isDisposed) return;
+    _cachedSnapshot = null;
+    _cachedFilteredModel = null;
+    _cachedFilterBase = null;
+    _metricsTick.value++;
+  }
+
+  // Search box typing debounce cheyyum; empty aakumpol udane clear cheythu list refresh cheyyan.
+  void _onSearchTextChanged() {
+    if (_isDisposed) return;
+    final nextQuery = searchController.text.trim().toLowerCase();
+
+    if (nextQuery.isEmpty) {
+      _searchDebounceTimer?.cancel();
+      _searchDebounceTimer = null;
+      if (_debouncedQuery.isNotEmpty) {
+        _debouncedQuery = '';
+        _cachedFilteredModel = null;
+        _searchTick.value++;
+      }
+      return;
+    }
+
+    if (nextQuery == _debouncedQuery) {
+      _searchDebounceTimer?.cancel();
+      _searchDebounceTimer = null;
+      return;
+    }
+
+    _searchDebounceTimer?.cancel();
+    _searchDebounceTimer = Timer(const Duration(milliseconds: 220), () {
+      if (_isDisposed) return;
+      if (_debouncedQuery == nextQuery) return;
+      _debouncedQuery = nextQuery;
+      _cachedFilteredModel = null;
+      _searchTick.value++;
+    });
+  }
 
   // DateTime-il ninnum time ozhivakki Year, Month, Day mathram edukkan.
   DateTime _dateOnly(DateTime value) =>
@@ -49,16 +136,76 @@ class DashboardController {
     return null;
   }
 
-  // Hive boxes-il ninnu data eduthu complete DashboardModel build cheyyunna main getter.
+  // Memoized Hive snapshot + debounced search filter vazhi DashboardModel return cheyyan.
   DashboardModel get data {
+    final now = DateTime.now();
+    final today = _dateOnly(now);
+    final dayKey = '${today.year}-${today.month}-${today.day}';
+
+    if (_cachedSnapshot == null || _cachedSnapshot!.dayKey != dayKey) {
+      _cachedSnapshot = _computeHiveSnapshot(
+        today: today,
+        now: now,
+        dayKey: dayKey,
+      );
+      _cachedFilteredModel = null;
+      _cachedFilterBase = null;
+    }
+
+    final snapshot = _cachedSnapshot!;
+    final query = _debouncedQuery;
+    if (query.isEmpty) {
+      return snapshot.baseModel;
+    }
+
+    if (_cachedFilteredModel != null &&
+        identical(_cachedFilterBase, snapshot.baseModel) &&
+        _cachedFilterQuery == query) {
+      return _cachedFilteredModel!;
+    }
+
+    final filteredExpiring = snapshot.baseModel.expiringMembers
+        .where((item) => _matchesSearch(item.name, item.phone, query))
+        .toList(growable: false);
+    final filteredExpired = snapshot.baseModel.expiredMembers
+        .where((item) => _matchesSearch(item.name, item.phone, query))
+        .toList(growable: false);
+
+    _cachedFilterBase = snapshot.baseModel;
+    _cachedFilterQuery = query;
+    _cachedFilteredModel = DashboardModel(
+      gymName: snapshot.baseModel.gymName,
+      totalMembersCount: snapshot.baseModel.totalMembersCount,
+      activeMembersCount: snapshot.baseModel.activeMembersCount,
+      activeTrainersCount: snapshot.baseModel.activeTrainersCount,
+      pendingDuesAmount: snapshot.baseModel.pendingDuesAmount,
+      thisMonthRevenue: snapshot.baseModel.thisMonthRevenue,
+      lastMonthRevenue: snapshot.baseModel.lastMonthRevenue,
+      twelveMonthRevenueTotal: snapshot.baseModel.twelveMonthRevenueTotal,
+      monthlyRevenue: snapshot.baseModel.monthlyRevenue,
+      revenueComparisonText: snapshot.baseModel.revenueComparisonText,
+      expiringIn3DaysCount: snapshot.baseModel.expiringIn3DaysCount,
+      expiredMembersCount: snapshot.baseModel.expiredMembersCount,
+      reAdmissionCount: snapshot.baseModel.reAdmissionCount,
+      pendingCount: snapshot.baseModel.pendingCount,
+      expiringMembers: filteredExpiring,
+      expiredMembers: filteredExpired,
+    );
+    return _cachedFilteredModel!;
+  }
+
+  // Hive boxes-il ninnu complete KPI, revenue, unsorted->sorted alert lists calculate cheyyan.
+  _DashboardHiveSnapshot _computeHiveSnapshot({
+    required DateTime today,
+    required DateTime now,
+    required String dayKey,
+  }) {
     // Settings box-il ninnu gym name edukkunnu (set cheythittillel null aakum).
     final rawName = HiveService.settingsBox.get('gym_name');
     final String? gymName =
         (rawName is String && rawName.trim().isNotEmpty) ? rawName : null;
 
-    final today = _dateOnly(DateTime.now());
     final ninetyDaysAgo = today.subtract(const Duration(days: 90));
-    final query = searchController.text.trim().toLowerCase();
 
     // Members box-il store cheytha ella records-um edukkunnu.
     final allMembers = HiveService.membersBox.values
@@ -114,35 +261,31 @@ class DashboardController {
             reAdmissionCount++;
           }
 
-          if (_matchesSearch(name, phone, query)) {
-            expiredList.add(
-              ExpiringMemberItem(
-                id: m['id']?.toString() ?? '',
-                name: name,
-                phone: phone,
-                subtitle: _formatExpiredSubtitle(m, -daysDifference),
-                initials: _buildInitials(name),
-                isExpired: true,
-                daysDifference: daysDifference,
-              ),
-            );
-          }
+          expiredList.add(
+            ExpiringMemberItem(
+              id: m['id']?.toString() ?? '',
+              name: name,
+              phone: phone,
+              subtitle: _formatExpiredSubtitle(m, -daysDifference),
+              initials: _buildInitials(name),
+              isExpired: true,
+              daysDifference: daysDifference,
+            ),
+          );
         } else if (daysDifference <= 3) {
           expiringTotalCount++;
 
-          if (_matchesSearch(name, phone, query)) {
-            expiringList.add(
-              ExpiringMemberItem(
-                id: m['id']?.toString() ?? '',
-                name: name,
-                phone: phone,
-                subtitle: _formatExpirySubtitle(m, daysDifference),
-                initials: _buildInitials(name),
-                isExpired: false,
-                daysDifference: daysDifference,
-              ),
-            );
-          }
+          expiringList.add(
+            ExpiringMemberItem(
+              id: m['id']?.toString() ?? '',
+              name: name,
+              phone: phone,
+              subtitle: _formatExpirySubtitle(m, daysDifference),
+              initials: _buildInitials(name),
+              isExpired: false,
+              daysDifference: daysDifference,
+            ),
+          );
         }
       }
     }
@@ -153,7 +296,6 @@ class DashboardController {
     expiredList.sort((a, b) => b.daysDifference.compareTo(a.daysDifference));
 
     // Kazhinja 12 calendar masathe monthly revenue buckets build cheyyunnu.
-    final now = DateTime.now();
     final List<DateTime> monthsWindow = List.generate(
       12,
       (index) => DateTime(now.year, now.month - (11 - index), 1),
@@ -223,24 +365,27 @@ class DashboardController {
       (sum, item) => sum + item.amount,
     );
 
-    // Kanakkakkiya ella real Hive values-um cherthu DashboardModel return cheyyunnu.
-    return DashboardModel(
-      gymName: gymName,
-      totalMembersCount: allMembers.length,
-      activeMembersCount: activeMembers.length,
-      activeTrainersCount: activeTrainersCount,
-      pendingDuesAmount: pendingDuesAmount,
-      thisMonthRevenue: thisMonthRev,
-      lastMonthRevenue: lastMonthRev,
-      twelveMonthRevenueTotal: twelveMonthTotal,
-      monthlyRevenue: monthlyRevenue,
-      revenueComparisonText: _comparisonText(thisMonthRev, lastMonthRev),
-      expiringIn3DaysCount: expiringTotalCount,
-      expiredMembersCount: expiredTotalCount,
-      reAdmissionCount: reAdmissionCount,
-      pendingCount: pendingCount,
-      expiringMembers: expiringList,
-      expiredMembers: expiredList,
+    // Kanakkakkiya ella real Hive values-um cherthu snapshot return cheyyunnu.
+    return _DashboardHiveSnapshot(
+      dayKey: dayKey,
+      baseModel: DashboardModel(
+        gymName: gymName,
+        totalMembersCount: allMembers.length,
+        activeMembersCount: activeMembers.length,
+        activeTrainersCount: activeTrainersCount,
+        pendingDuesAmount: pendingDuesAmount,
+        thisMonthRevenue: thisMonthRev,
+        lastMonthRevenue: lastMonthRev,
+        twelveMonthRevenueTotal: twelveMonthTotal,
+        monthlyRevenue: monthlyRevenue,
+        revenueComparisonText: _comparisonText(thisMonthRev, lastMonthRev),
+        expiringIn3DaysCount: expiringTotalCount,
+        expiredMembersCount: expiredTotalCount,
+        reAdmissionCount: reAdmissionCount,
+        pendingCount: pendingCount,
+        expiringMembers: List<ExpiringMemberItem>.unmodifiable(expiringList),
+        expiredMembers: List<ExpiringMemberItem>.unmodifiable(expiredList),
+      ),
     );
   }
 
@@ -356,7 +501,18 @@ class DashboardController {
   // Top search icon click cheyyumpol search box open/close cheyyan.
   void toggleSearch() {
     isSearchOpen.value = !isSearchOpen.value;
-    if (!isSearchOpen.value) searchController.clear();
+    if (!isSearchOpen.value) {
+      _searchDebounceTimer?.cancel();
+      _searchDebounceTimer = null;
+      if (searchController.text.isNotEmpty) {
+        searchController.clear();
+      }
+      if (_debouncedQuery.isNotEmpty) {
+        _debouncedQuery = '';
+        _cachedFilteredModel = null;
+        _searchTick.value++;
+      }
+    }
   }
 
   // Dashboard expiring/expired alert card-inu matching aaya WhatsApp reminder URI WhatsappService vazhi undakkan.
@@ -436,9 +592,9 @@ class DashboardController {
   void openAttendance(BuildContext context) =>
       Navigator.pushNamed(context, AppRoutes.attendance);
 
-  // Trainers List screen-ilekk pokan.
+  // Trainers Directory screen-ilekk pokan.
   void openTrainersList(BuildContext context) =>
-      Navigator.pushNamed(context, AppRoutes.trainersList);
+      Navigator.pushNamed(context, AppRoutes.trainersDirectory);
 
   // Fee Renewal screen-ilekk pokan (optional memberId pass cheyyam).
   void openFeeRenewal(BuildContext context, [String? memberId]) =>
@@ -448,9 +604,19 @@ class DashboardController {
   void openMemberDetail(BuildContext context, String memberId) =>
       Navigator.pushNamed(context, AppRoutes.memberDetail, arguments: memberId);
 
-  // Screen close aakumpol controllers dispose cheythu memory leak ozhivakkan.
+  // Screen close aakumpol controllers, listeners, debounce Timer dispose cheythu memory leak ozhivakkan.
   void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    _searchDebounceTimer?.cancel();
+    _searchDebounceTimer = null;
+    for (final listenable in _hiveListenables) {
+      listenable.removeListener(_onHiveBoxChanged);
+    }
+    searchController.removeListener(_onSearchTextChanged);
     searchController.dispose();
     isSearchOpen.dispose();
+    _metricsTick.dispose();
+    _searchTick.dispose();
   }
 }

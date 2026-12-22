@@ -1,24 +1,13 @@
-import 'package:url_launcher/url_launcher.dart';
+import 'contact_launcher_service.dart';
 
-// App-ile ella WhatsApp phone normalization, message templates, URI building, launching ennivayum centralize cheyyunna service.
+// App-ile ella WhatsApp message templates, URI building, launching ennivayum centralize cheyyunna service.
 class WhatsappService {
   // Instance create cheyyathe static helpers mathram use cheyyanulla private constructor.
   WhatsappService._();
 
-  // Phone number-ile non-digits neekki leading 0 ozhivakki 10-digit Indian numbers-nu 91 cherthu valid digits tharan.
-  static String normalizeIndianPhone(String rawPhone) {
-    var digits = rawPhone.replaceAll(RegExp(r'\D'), '');
-    if (digits.length == 11 && digits.startsWith('0')) {
-      digits = digits.substring(1);
-    }
-    if (digits.length == 10) {
-      digits = '91$digits';
-    }
-    if (digits.length >= 10 && digits.length <= 15) {
-      return digits;
-    }
-    return '';
-  }
+  // Phone number-ile non-digits neekki ContactLauncherService vazhi valid digits tharan.
+  static String normalizeIndianPhone(String rawPhone) =>
+      ContactLauncherService.normalizeIndianPhone(rawPhone);
 
   // Valid phone undengil direct member chat URI allengil WhatsApp contact picker URI undakkan.
   static Uri buildChatOrPickerUri({
@@ -36,7 +25,7 @@ class WhatsappService {
   // Test environment-il external WhatsApp launch mock cheyyanulla optional override.
   static Future<bool> Function(Uri uri)? launcherOverride;
 
-  // Generated WhatsApp URI external app vazhi open cheythu success/failure boolean return cheyyan.
+  // Generated WhatsApp URI ContactLauncherService vazhi open cheythu success/failure boolean return cheyyan.
   static Future<bool> openWhatsApp(Uri uri) async {
     final override = launcherOverride;
     if (override != null) {
@@ -46,14 +35,7 @@ class WhatsappService {
         return false;
       }
     }
-    try {
-      return await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
-    } catch (_) {
-      return false;
-    }
+    return ContactLauncherService.openWhatsApp(uri);
   }
 
   // Puthiya member admission welcome & fee receipt WhatsApp URI undakkan.

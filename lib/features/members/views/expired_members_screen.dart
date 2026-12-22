@@ -74,7 +74,7 @@ class _ExpiredMembersScreenState extends State<ExpiredMembersScreen> {
           content: AppText('$deletedName moved to Removed Members'),
           action: SnackBarAction(
             label: 'Undo',
-            textColor: AppColors.primaryOrange,
+            textColor: context.accentColor,
             onPressed: () => _controller.undoSoftDelete(item.id),
           ),
         ),

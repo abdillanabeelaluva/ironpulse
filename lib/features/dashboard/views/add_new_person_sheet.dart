@@ -136,12 +136,15 @@ class _RoleOptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final seasonColors = context.seasonColors;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AppColors.background,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border, width: 1),
+        border: Border.all(color: seasonColors.borderHighlight, width: 1),
       ),
       child: Row(
         children: [
@@ -149,12 +152,12 @@ class _RoleOptionCard extends StatelessWidget {
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              color: AppColors.cardSurface,
+              color: seasonColors.cardTint,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               icon,
-              color: AppColors.primaryOrange,
+              color: accentColor,
               size: 22,
             ),
           ),
@@ -184,9 +187,9 @@ class _RoleOptionCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          const Icon(
+          Icon(
             Icons.chevron_right,
-            color: AppColors.primaryOrange,
+            color: accentColor,
             size: 22,
           ),
         ],

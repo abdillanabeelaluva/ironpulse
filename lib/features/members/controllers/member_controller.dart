@@ -549,9 +549,11 @@ class MemberController extends ChangeNotifier {
     return '$day ${months[date.month - 1]} ${date.year}';
   }
 
-  // Controller close aakumpol ella TextEditingControllers-um dispose cheyyan.
+  // Controller close aakumpol listeners, TextEditingControllers, FocusNodes, ValueNotifier enniva dispose cheyyan.
   @override
   void dispose() {
+    weightController.removeListener(_onBodyMetricsChanged);
+    heightController.removeListener(_onBodyMetricsChanged);
     nameController.dispose();
     phoneController.dispose();
     weightController.dispose();
@@ -559,6 +561,9 @@ class MemberController extends ChangeNotifier {
     allergiesController.dispose();
     injuryController.dispose();
     amountPaidController.dispose();
+    weightFocusNode.dispose();
+    heightFocusNode.dispose();
+    bodyMetricsTick.dispose();
     super.dispose();
   }
 }

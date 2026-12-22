@@ -11,11 +11,12 @@ class AppButton extends StatelessWidget {
   final IconData? icon;
   final IconData? trailingIcon;
   final double iconSize;
-  final Color color;
+  final Color? color;
   final Color? iconColor;
   final Color? textColor;
   final double fontSize;
   final FontWeight fontWeight;
+  final int maxLines;
   final EdgeInsetsGeometry? padding;
   final bool isOutlined;
   final bool isLoading;
@@ -30,11 +31,12 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.trailingIcon,
     this.iconSize = 20,
-    this.color = AppColors.primaryOrange,
+    this.color,
     this.iconColor,
     this.textColor,
     this.fontSize = 15,
     this.fontWeight = FontWeight.w600,
+    this.maxLines = 1,
     this.padding,
     this.isOutlined = false,
     this.isLoading = false,
@@ -43,19 +45,25 @@ class AppButton extends StatelessWidget {
   // Filled allenkil outlined custom button (loading, icon support-ode) build cheyyan.
   @override
   Widget build(BuildContext context) {
+    final Color primaryAccent = Theme.of(context).colorScheme.primary;
+    final seasonColors = context.seasonColors;
+    final Color resolvedColor = color ?? primaryAccent;
+
     final bool isDarkSurface =
-        color == AppColors.cardSurface ||
-        color == AppColors.background ||
-        color == AppColors.border;
+        resolvedColor == AppColors.cardSurface ||
+        resolvedColor == seasonColors.cardTint ||
+        resolvedColor == AppColors.background ||
+        resolvedColor == AppColors.border ||
+        resolvedColor == seasonColors.borderHighlight;
 
     final Color resolvedTextColor =
-        textColor ?? (isOutlined ? color : AppColors.textPrimary);
+        textColor ?? (isOutlined ? resolvedColor : AppColors.textPrimary);
 
     final Color resolvedIconColor =
         iconColor ??
         (isOutlined
-            ? (isDarkSurface ? AppColors.primaryOrange : color)
-            : (isDarkSurface ? AppColors.primaryOrange : AppColors.textPrimary));
+            ? (isDarkSurface ? primaryAccent : resolvedColor)
+            : (isDarkSurface ? primaryAccent : AppColors.textPrimary));
 
     final Widget content = isLoading
         ? SizedBox(
@@ -80,7 +88,8 @@ class AppButton extends StatelessWidget {
                   fontSize: fontSize,
                   fontWeight: fontWeight,
                   color: resolvedTextColor,
-                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  maxLines: maxLines,
                 ),
               ),
               if (trailingIcon != null) ...[
@@ -106,7 +115,7 @@ class AppButton extends StatelessWidget {
                 onPressed: isLoading ? null : onPressed,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: resolvedTextColor,
-                  side: BorderSide(color: color),
+                  side: BorderSide(color: resolvedColor),
                   padding: resolvedPadding,
                   minimumSize: Size(0, height),
                   shape: shape,
@@ -116,13 +125,14 @@ class AppButton extends StatelessWidget {
             : ElevatedButton(
                 onPressed: isLoading ? null : onPressed,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: color,
+                  backgroundColor: resolvedColor,
                   foregroundColor: resolvedTextColor,
                   elevation: 0,
                   padding: resolvedPadding,
                   minimumSize: Size(0, height),
-                  side: color == AppColors.cardSurface
-                      ? const BorderSide(color: AppColors.border)
+                  side: (resolvedColor == AppColors.cardSurface ||
+                          resolvedColor == seasonColors.cardTint)
+                      ? BorderSide(color: seasonColors.borderHighlight)
                       : null,
                   shape: shape,
                 ),

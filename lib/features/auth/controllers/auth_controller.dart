@@ -92,7 +92,7 @@ class AuthController with WidgetsBindingObserver {
     }
 
     if (context.mounted) {
-      await authenticateUser(context);
+      await authenticateUser(context, routeToLockOnFailure: true);
     }
   }
 
@@ -231,17 +231,31 @@ class AuthController with WidgetsBindingObserver {
     }
   }
 
-  // Splash-inte mukalil phone-inte fingerprint/PIN/pattern unlock dialog open cheythu verify aayal Dashboard-ilekk pokan.
-  Future<void> authenticateUser(BuildContext context) async {
+  // Splash allengil LockScreen-il device lock verification nadathi verify aayal Dashboard-ilekk pokan.
+  Future<void> authenticateUser(
+    BuildContext context, {
+    bool routeToLockOnFailure = false,
+    bool popWithTrueOnSuccess = false,
+  }) async {
     if (isAuthenticating.value) return;
     isAuthenticating.value = true;
     showUnlockRetry.value = false;
 
     try {
       final isSupported = await checkDeviceLock();
+      hasDeviceLock.value = isSupported;
       if (!isSupported) {
-        if (context.mounted) {
-          Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
+        if (popWithTrueOnSuccess) {
+          if (context.mounted) {
+            Navigator.pop(context, true);
+          }
+          return;
+        }
+        showUnlockRetry.value = true;
+        authStatus.value =
+            'Set up a phone Fingerprint, PIN, Pattern, or Password in Lock Settings to unlock.';
+        if (routeToLockOnFailure && context.mounted) {
+          Navigator.pushReplacementNamed(context, AppRoutes.lock);
         }
         return;
       }
@@ -253,15 +267,29 @@ class AuthController with WidgetsBindingObserver {
 
       if (authenticated) {
         if (context.mounted) {
-          Navigator.pushReplacementNamed(context, AppRoutes.dashboard);
+          if (popWithTrueOnSuccess) {
+            Navigator.pop(context, true);
+          } else {
+            Navigator.pushNamedAndRemoveUntil(
+              context,
+              AppRoutes.dashboard,
+              (_) => false,
+            );
+          }
         }
       } else {
         showUnlockRetry.value = true;
-        authStatus.value = 'Unlock cancelled. Tap below to try again.';
+        authStatus.value = 'Unlock cancelled. Tap Unlock to try again.';
+        if (routeToLockOnFailure && context.mounted) {
+          Navigator.pushReplacementNamed(context, AppRoutes.lock);
+        }
       }
     } catch (_) {
       showUnlockRetry.value = true;
-      authStatus.value = 'Unable to verify lock. Tap below to try again.';
+      authStatus.value = 'Unable to verify lock. Tap Unlock to try again.';
+      if (routeToLockOnFailure && context.mounted) {
+        Navigator.pushReplacementNamed(context, AppRoutes.lock);
+      }
     } finally {
       isAuthenticating.value = false;
     }

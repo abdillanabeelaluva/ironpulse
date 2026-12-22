@@ -403,10 +403,10 @@ class _ProfileTopBar extends StatelessWidget {
           color: circleColor,
           padding: EdgeInsets.zero,
           onTap: onEditTap,
-          child: const Center(
+          child: Center(
             child: Icon(
               Icons.edit_outlined,
-              color: AppColors.primaryOrange,
+              color: Theme.of(context).colorScheme.primary,
               size: 18,
             ),
           ),
@@ -453,12 +453,16 @@ class _ProfileHeroCard extends StatelessWidget {
               color: circleColor,
               shape: BoxShape.circle,
               border: Border.all(
-                color: AppColors.primaryOrange,
+                color: Theme.of(context).colorScheme.primary,
                 width: 1.6,
               ),
               image: hasPhoto
                   ? DecorationImage(
-                      image: FileImage(File(photoPath!)),
+                      image: ResizeImage.resizeIfNeeded(
+                        228,
+                        null,
+                        FileImage(File(photoPath!)),
+                      ),
                       fit: BoxFit.cover,
                     )
                   : null,
@@ -522,6 +526,8 @@ class _TrainerAssignmentCard extends StatelessWidget {
   // Assigned Personal Trainer details card-um shift timing-um build cheyyan.
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+
     return AppCard(
       color: cardColor,
       borderRadius: 14,
@@ -532,13 +538,13 @@ class _TrainerAssignmentCard extends StatelessWidget {
             width: 40,
             height: 40,
             borderRadius: 12,
-            color: AppColors.primaryOrange.withValues(alpha: 0.14),
-            borderColor: AppColors.primaryOrange.withValues(alpha: 0.35),
+            color: accentColor.withValues(alpha: 0.14),
+            borderColor: accentColor.withValues(alpha: 0.35),
             padding: EdgeInsets.zero,
-            child: const Center(
+            child: Center(
               child: Icon(
                 Icons.fitness_center,
-                color: AppColors.primaryOrange,
+                color: accentColor,
                 size: 19,
               ),
             ),
@@ -569,7 +575,7 @@ class _TrainerAssignmentCard extends StatelessWidget {
             shiftText,
             fontSize: 12,
             fontWeight: FontWeight.w700,
-            color: AppColors.primaryOrange,
+            color: accentColor,
           ),
         ],
       ),
@@ -611,6 +617,8 @@ class _HealthProfileCard extends StatelessWidget {
   // Start Weight, Weight, Height, BMI, Fitness Goal, health history card build cheyyan.
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+
     return AppCard(
       color: cardColor,
       borderRadius: 16,
@@ -620,9 +628,9 @@ class _HealthProfileCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(
+              Icon(
                 Icons.fitness_center,
-                color: AppColors.primaryOrange,
+                color: accentColor,
                 size: 18,
               ),
               const SizedBox(width: 8),
@@ -637,22 +645,22 @@ class _HealthProfileCard extends StatelessWidget {
               InkWell(
                 onTap: onUpdateTap,
                 borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         Icons.edit_outlined,
-                        color: AppColors.primaryOrange,
+                        color: accentColor,
                         size: 14,
                       ),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 4),
                       AppText(
                         'Update',
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.primaryOrange,
+                        color: accentColor,
                       ),
                     ],
                   ),
@@ -784,8 +792,14 @@ class _HealthProfileCard extends StatelessWidget {
               const SizedBox(width: 8),
               AppCard(
                 borderRadius: 12,
-                color: AppColors.primaryOrange.withValues(alpha: 0.14),
-                borderColor: AppColors.primaryOrange.withValues(alpha: 0.3),
+                color: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.14),
+                borderColor: Theme.of(context)
+                    .colorScheme
+                    .primary
+                    .withValues(alpha: 0.3),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 5,
@@ -794,7 +808,7 @@ class _HealthProfileCard extends StatelessWidget {
                   fitnessGoalText,
                   fontSize: 11.5,
                   fontWeight: FontWeight.w600,
-                  color: AppColors.primaryOrange,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             ],
@@ -1021,10 +1035,13 @@ class _TransformationNoteCard extends StatelessWidget {
                 child: _TransformationPhotoBox(
                   innerDark: innerDark,
                   photoPath: afterPhotoPath,
-                  borderColor: AppColors.primaryOrange,
-                  iconColor: AppColors.primaryOrange.withValues(alpha: 0.75),
+                  borderColor: Theme.of(context).colorScheme.primary,
+                  iconColor: Theme.of(context)
+                      .colorScheme
+                      .primary
+                      .withValues(alpha: 0.75),
                   caption: afterCaption,
-                  captionColor: AppColors.primaryOrange,
+                  captionColor: Theme.of(context).colorScheme.primary,
                   captionWeight: FontWeight.w600,
                 ),
               ),
@@ -1048,10 +1065,10 @@ class _TransformationNoteCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 8),
-                const Icon(
+                Icon(
                   Icons.edit_outlined,
                   size: 14,
-                  color: AppColors.primaryOrange,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ],
             ),
@@ -1097,7 +1114,11 @@ class _TransformationPhotoBox extends StatelessWidget {
             border: Border.all(color: borderColor),
             image: hasPhoto
                 ? DecorationImage(
-                    image: FileImage(File(photoPath!)),
+                    image: ResizeImage.resizeIfNeeded(
+                      360,
+                      null,
+                      FileImage(File(photoPath!)),
+                    ),
                     fit: BoxFit.cover,
                   )
                 : null,
@@ -1224,7 +1245,6 @@ class _HealthUpdateDialogState extends State<_HealthUpdateDialog> {
             Expanded(
               child: AppButton(
                 text: 'Save',
-                color: AppColors.primaryOrange,
                 textColor: widget.bgDark,
                 height: 42,
                 onPressed: () {
@@ -1318,7 +1338,6 @@ class _NoteUpdateDialogState extends State<_NoteUpdateDialog> {
             Expanded(
               child: AppButton(
                 text: 'Save Note',
-                color: AppColors.primaryOrange,
                 textColor: widget.bgDark,
                 height: 42,
                 onPressed: () =>

@@ -21,9 +21,12 @@ import 'package:ironpulse/features/members/views/expired_members_screen.dart';
 import 'package:ironpulse/features/members/views/member_detail_screen.dart';
 import 'package:ironpulse/features/members/views/members_list_screen.dart';
 import 'package:ironpulse/features/members/views/removed_members_screen.dart';
+import 'package:ironpulse/features/settings/controllers/settings_controller.dart';
 import 'package:ironpulse/features/settings/views/settings_screen.dart';
-import 'package:ironpulse/features/trainers/views/add_trainer_screen.dart';
+import 'package:ironpulse/features/trainers/models/trainer_model.dart';
 import 'package:ironpulse/features/trainers/views/trainer_detail_screen.dart';
+import 'package:ironpulse/features/trainers/views/trainers_add_edit_screen.dart';
+import 'package:ironpulse/features/trainers/views/trainers_directory_screen.dart';
 import 'package:ironpulse/features/trainers/views/trainers_list_screen.dart';
 
 class AppRoutes {
@@ -41,6 +44,7 @@ class AppRoutes {
   static const String expiredMembers = '/expired-members';
   static const String removedMembers = '/removed-members';
   static const String trainersList = '/trainers-list';
+  static const String trainersDirectory = '/trainers-directory';
   static const String addTrainer = '/add-trainer';
   static const String trainerDetail = '/trainer-detail';
   static const String feeRenewal = '/fee-renewal';
@@ -49,6 +53,17 @@ class AppRoutes {
   static const String revenue = '/revenue';
   static const String attendance = '/attendance';
   static const String settings = '/settings';
+
+  static SettingsController? _sharedSettingsController;
+
+  // Main-il initialize cheytha shared SettingsController instance AppRoutes-il bind cheyyan.
+  static void setSettingsController(SettingsController controller) {
+    _sharedSettingsController = controller;
+  }
+
+  // App-il reuse cheyyunna single SettingsController instance edukkan.
+  static SettingsController get settingsController =>
+      _sharedSettingsController ??= SettingsController();
 
   // Appile ella named routes-um athinte screens-um map cheyyanulla getter.
   // Route arguments ModalRoute.of(context) depend cheyyathe settings.arguments vazhi pass cheyyan.
@@ -67,12 +82,31 @@ class AppRoutes {
             memberId: args is String ? args : null,
           ),
         );
+      case addTrainer:
+        return MaterialPageRoute<dynamic>(
+          settings: settings,
+          builder: (_) => TrainersAddEditScreen(
+            existingTrainer: args is TrainerModel ? args : null,
+          ),
+        );
+      case trainerDetail:
+        return MaterialPageRoute<dynamic>(
+          settings: settings,
+          builder: (_) => TrainerDetailScreen(
+            trainerId: args is String ? args : null,
+            initialTrainer: args is TrainerModel ? args : null,
+          ),
+        );
       default:
         return null;
     }
   }
 
-  static Map<String, WidgetBuilder> get routes => {
+  // Shared SettingsController reuse cheythu named route map build cheyyan.
+  static Map<String, WidgetBuilder> buildRoutes([
+    SettingsController? controller,
+  ]) =>
+      {
         splash: (_) => const _SplashRoute(),
         onboarding: (_) => const _OnboardingRoute(),
         gymSetup: (_) => const _GymSetupRoute(),
@@ -83,15 +117,18 @@ class AppRoutes {
         expiredMembers: (_) => const ExpiredMembersScreen(),
         removedMembers: (_) => const RemovedMembersScreen(),
         trainersList: (_) => const TrainersListScreen(),
-        addTrainer: (_) => const _AddTrainerRoute(),
-        trainerDetail: (_) => const TrainerDetailScreen(),
+        trainersDirectory: (_) => const TrainersDirectoryScreen(),
+        // trainerDetail route handles both String trainerId and TrainerModel args in onGenerateRoute.
         feeRenewal: (_) => const FeeRenewalScreen(),
         pendingDues: (_) => const PendingDuesScreen(),
         expiringSoon: (_) => const ExpiringSoonScreen(),
         revenue: (_) => const RevenueScreen(),
         attendance: (_) => const AttendanceScreen(),
-        settings: (_) => const SettingsScreen(),
+        settings: (_) =>
+            SettingsScreen(controller: controller ?? settingsController),
       };
+
+  static Map<String, WidgetBuilder> get routes => buildRoutes();
 }
 
 class _AddMemberRoute extends StatefulWidget {
@@ -102,6 +139,102 @@ class _AddMemberRoute extends StatefulWidget {
   // AddMemberRoute-inu state object create cheyyan.
   @override
   State<_AddMemberRoute> createState() => _AddMemberRouteState();
+}
+
+// Optional member/trainer profile photo edukkan Camera / Gallery modal sheet open cheyyanulla shared helper.
+Future<void> _showOptionalPhotoPickerSheet(
+  BuildContext context, {
+  required String title,
+  required String? currentPhotoPath,
+  required VoidCallback onPickCamera,
+  required VoidCallback onPickGallery,
+  required VoidCallback onRemovePhoto,
+}) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: AppColors.cardSurface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (sheetContext) {
+      final hasPhoto =
+          currentPhotoPath != null && currentPhotoPath.isNotEmpty;
+      return SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppText(
+                title,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+              const SizedBox(height: 12),
+              AppCard(
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  onPickCamera();
+                },
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.camera_alt_outlined,
+                      color: sheetContext.accentColor,
+                    ),
+                    const SizedBox(width: 12),
+                    const AppText('Take Photo with Camera', fontSize: 14),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              AppCard(
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  onPickGallery();
+                },
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.photo_library_outlined,
+                      color: sheetContext.accentColor,
+                    ),
+                    const SizedBox(width: 12),
+                    const AppText('Choose from Gallery', fontSize: 14),
+                  ],
+                ),
+              ),
+              if (hasPhoto) ...[
+                const SizedBox(height: 10),
+                AppCard(
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    onRemovePhoto();
+                  },
+                  child: const Row(
+                    children: [
+                      Icon(
+                        Icons.delete_outline,
+                        color: AppColors.errorRed,
+                      ),
+                      SizedBox(width: 12),
+                      AppText(
+                        'Remove Photo',
+                        fontSize: 14,
+                        color: AppColors.errorRed,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _AddMemberRouteState extends State<_AddMemberRoute> {
@@ -150,7 +283,7 @@ class _AddMemberRouteState extends State<_AddMemberRoute> {
             'Save new details for $memberName? Previous details will be overwritten.',
         confirmText: 'Update',
         cancelText: 'Cancel',
-        confirmColor: AppColors.primaryOrange,
+        confirmColor: context.accentColor,
         backgroundColor: const Color(0xFF1C1C22),
       );
       if (!confirmed || !mounted) return;
@@ -185,93 +318,14 @@ class _AddMemberRouteState extends State<_AddMemberRoute> {
   }
 
   // Optional member photo edukkan Camera / Gallery sheet open cheyyan.
-  Future<void> _showPhotoPickerSheet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.cardSurface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        final hasPhoto =
-            _controller.photoPath != null && _controller.photoPath!.isNotEmpty;
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const AppText(
-                  'Member Photo (Optional)',
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-                const SizedBox(height: 12),
-                AppCard(
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _controller.pickPhotoFromCamera();
-                  },
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.camera_alt_outlined,
-                        color: AppColors.primaryOrange,
-                      ),
-                      SizedBox(width: 12),
-                      AppText('Take Photo with Camera', fontSize: 14),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                AppCard(
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    _controller.pickPhotoFromGallery();
-                  },
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.photo_library_outlined,
-                        color: AppColors.primaryOrange,
-                      ),
-                      SizedBox(width: 12),
-                      AppText('Choose from Gallery', fontSize: 14),
-                    ],
-                  ),
-                ),
-                if (hasPhoto) ...[
-                  const SizedBox(height: 10),
-                  AppCard(
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      _controller.clearPhoto();
-                    },
-                    child: const Row(
-                      children: [
-                        Icon(
-                          Icons.delete_outline,
-                          color: AppColors.errorRed,
-                        ),
-                        SizedBox(width: 12),
-                        AppText(
-                          'Remove Photo',
-                          fontSize: 14,
-                          color: AppColors.errorRed,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Future<void> _showPhotoPickerSheet() => _showOptionalPhotoPickerSheet(
+        context,
+        title: 'Member Photo (Optional)',
+        currentPhotoPath: _controller.photoPath,
+        onPickCamera: _controller.pickPhotoFromCamera,
+        onPickGallery: _controller.pickPhotoFromGallery,
+        onRemovePhoto: _controller.clearPhoto,
+      );
 
   // MemberController-ne AddEditMemberScreen UI-umayi connect cheyyan.
   @override
@@ -318,42 +372,6 @@ class _AddMemberRouteState extends State<_AddMemberRoute> {
           onSaveTap: _handleSave,
         );
       },
-    );
-  }
-}
-
-class _AddTrainerRoute extends StatefulWidget {
-  const _AddTrainerRoute();
-
-  // AddTrainerRoute-inu state object create cheyyan.
-  @override
-  State<_AddTrainerRoute> createState() => _AddTrainerRouteState();
-}
-
-class _AddTrainerRouteState extends State<_AddTrainerRoute> {
-  final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _phoneController = TextEditingController();
-  final TextEditingController _shiftTimingController = TextEditingController();
-  bool _isPersonalTrainer = true;
-
-  // Screen close aakumpol text controllers dispose cheyyan.
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _phoneController.dispose();
-    _shiftTimingController.dispose();
-    super.dispose();
-  }
-
-  // AddEditTrainerScreen UI-umayi local UI controllers connect cheyyan.
-  @override
-  Widget build(BuildContext context) {
-    return AddEditTrainerScreen(
-      nameController: _nameController,
-      phoneController: _phoneController,
-      shiftTimingController: _shiftTimingController,
-      isPersonalTrainer: _isPersonalTrainer,
-      onRoleChanged: (isPt) => setState(() => _isPersonalTrainer = isPt),
     );
   }
 }

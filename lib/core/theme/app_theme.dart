@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'seasonal_theme/season_theme.dart';
 
+export 'seasonal_theme/season_theme.dart';
+
+// App-inte base matte-black, card, semantic colors constant aayi hold cheyyunna class.
 class AppColors {
   static const Color background = Color(0xFF0D0D0D); // Matte Black
   static const Color cardSurface = Color(0xFF1A1A1A); // Dark Card
@@ -11,20 +15,39 @@ class AppColors {
   static const Color errorRed = Color(0xFFE53935);
 }
 
+// Active seasonal palette anusarichu dynamic dark ThemeData provide cheyyunna class.
 class AppTheme {
-  // Appinte full matte black dark theme configure cheythu return cheyyan.
-  static ThemeData get darkTheme {
+  static final ValueNotifier<SeasonTheme> seasonTheme =
+      SeasonThemeConfig.seasonTheme;
+  static final ValueNotifier<SeasonThemeMode> seasonMode =
+      SeasonThemeConfig.seasonMode;
+
+  // Puthiya SeasonThemeMode global theme state-il apply cheyyan.
+  static void applySeasonMode(SeasonThemeMode mode) =>
+      SeasonThemeConfig.applyMode(mode);
+
+  // Currently active season-inu match cheyyunna ThemeData return cheyyan (backward-compatible).
+  static ThemeData get darkTheme => themeFor(seasonTheme.value);
+
+  // Oru SeasonTheme-inu match aaya colors, card tint, border, ThemeExtension-ode ThemeData build cheyyan.
+  static ThemeData themeFor(SeasonTheme season) {
+    final palette = SeasonThemeConfig.paletteFor(season);
+    final Color surfaceCard =
+        palette.isFestive ? palette.cardTint : AppColors.cardSurface;
+    final Color surfaceBorder =
+        palette.isFestive ? palette.borderHighlight : AppColors.border;
+
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: AppColors.background,
-      primaryColor: AppColors.primaryOrange,
-      dividerColor: AppColors.border,
-      iconTheme: const IconThemeData(color: AppColors.primaryOrange),
-      colorScheme: const ColorScheme.dark(
-        primary: AppColors.primaryOrange,
-        secondary: AppColors.primaryOrange,
-        surface: AppColors.cardSurface,
+      primaryColor: palette.primary,
+      dividerColor: surfaceBorder,
+      iconTheme: IconThemeData(color: palette.primary),
+      colorScheme: ColorScheme.dark(
+        primary: palette.primary,
+        secondary: palette.secondary,
+        surface: surfaceCard,
         error: AppColors.errorRed,
         onPrimary: AppColors.textPrimary,
         onSecondary: AppColors.textPrimary,
@@ -44,16 +67,16 @@ class AppTheme {
         ),
       ),
       cardTheme: CardThemeData(
-        color: AppColors.cardSurface,
+        color: surfaceCard,
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: const BorderSide(color: AppColors.border, width: 1),
+          side: BorderSide(color: surfaceBorder, width: 1),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primaryOrange,
+          backgroundColor: palette.primary,
           foregroundColor: Colors.white,
           minimumSize: const Size(double.infinity, 52),
           shape: RoundedRectangleBorder(
@@ -67,27 +90,30 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.cardSurface,
+        fillColor: surfaceCard,
         hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
         labelStyle: const TextStyle(color: AppColors.textSecondary),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: surfaceBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.border),
+          borderSide: BorderSide(color: surfaceBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primaryOrange, width: 1.5),
+          borderSide: BorderSide(color: palette.primary, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: AppColors.errorRed),
         ),
       ),
+      extensions: <ThemeExtension<dynamic>>[
+        SeasonThemeConfig.extensionFor(season),
+      ],
     );
   }
 }

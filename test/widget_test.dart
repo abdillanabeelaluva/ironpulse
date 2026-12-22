@@ -8,6 +8,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:ironpulse/core/database/hive_service.dart';
 import 'package:ironpulse/core/routes/app_routes.dart';
 import 'package:ironpulse/core/services/whatsapp_service.dart';
+import 'package:ironpulse/core/theme/app_theme.dart';
+import 'package:ironpulse/core/widgets/widgets.dart';
 import 'package:ironpulse/features/ai_assistant/controllers/ai_diet_controller.dart';
 import 'package:ironpulse/features/ai_assistant/services/ai_diet_service.dart';
 import 'package:ironpulse/features/auth/controllers/auth_controller.dart';
@@ -16,6 +18,10 @@ import 'package:ironpulse/features/members/controllers/member_controller.dart';
 import 'package:ironpulse/features/members/controllers/member_detail_controller.dart';
 import 'package:ironpulse/features/members/models/member_model.dart';
 import 'package:ironpulse/features/members/views/member_detail_screen.dart';
+import 'package:ironpulse/features/trainers/controllers/trainer_controller.dart';
+import 'package:ironpulse/features/trainers/models/trainer_model.dart';
+import 'package:ironpulse/features/trainers/views/trainers_add_edit_screen.dart';
+import 'package:ironpulse/features/trainers/views/trainers_directory_screen.dart';
 import 'package:ironpulse/main.dart';
 
 void main() {
@@ -37,6 +43,8 @@ void main() {
       HiveService.paymentsBox.clear(),
       HiveService.trainersBox.clear(),
     ]);
+    // Ensure date-sensitive seasonal auto-detection stays deterministic across existing normal-mode UI tests.
+    AppTheme.applySeasonMode(SeasonThemeMode.normal);
   });
 
   tearDownAll(() async {
@@ -289,6 +297,9 @@ void main() {
     expect(find.text('12-Mo: ₹6,500 ›'), findsOneWidget);
     expect(find.text('Rohan Kulkarni'), findsOneWidget);
     expect(find.text('Monthly • PT • 2 Days Left'), findsOneWidget);
+    // Lazy SliverList-il viewport-inu thazhe ulla card-ine visibility-ilekk scroll cheyyunnu.
+    await tester.scrollUntilVisible(find.text('Ananya Sharma'), 120);
+    await tester.pumpAndSettle();
     expect(find.text('Ananya Sharma'), findsOneWidget);
     expect(find.text('Quarterly • Expired 5 Days Ago'), findsOneWidget);
     expect(find.text('No fees expiring in the next 3 days'), findsNothing);
@@ -1955,6 +1966,640 @@ void main() {
 
     expect(HiveService.membersBox.containsKey('M_EXP_1'), isFalse);
     expect(find.text('No removed members'), findsOneWidget);
+  });
+
+  testWidgets(
+      'TrainersDirectoryView and shared AppCard render zero-data defaults, filters, cards, and callbacks cleanly',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    // 1. Default empty state verification.
+    await tester.pumpWidget(
+      const MaterialApp(home: TrainersDirectoryView()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Trainers Directory'), findsOneWidget);
+    expect(find.text('0 PT • 0 Normal (0 Coaches)'), findsOneWidget);
+    expect(find.text('PT Trainers (0)'), findsOneWidget);
+    expect(find.text('Normal (0)'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextField, 'Search trainers by name or phone...'),
+      findsOneWidget,
+    );
+    expect(find.text('All'), findsOneWidget);
+    expect(find.text('Salary Paid'), findsOneWidget);
+    expect(find.text('Salary Pending'), findsOneWidget);
+    expect(find.text('Morning Shift'), findsOneWidget);
+    expect(find.text('Evening Shift'), findsOneWidget);
+    expect(find.text('No trainers added yet'), findsOneWidget);
+    expect(find.byIcon(Icons.person_add_alt_1), findsOneWidget);
+
+    // 2. Populated TrainerCard list, overflow safety under large font scale, and callbacks.
+    int? tappedTab;
+    int? tappedFilter;
+    String? searchQuery;
+    bool addTapped = false;
+    bool trashTapped = false;
+    bool cardTapped = false;
+    bool editTapped = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+          child: TrainersDirectoryView(
+            ptCount: 1,
+            normalCount: 1,
+            removedCount: 2,
+            selectedTabIndex: 1,
+            selectedFilterIndex: 2,
+            onTabChanged: (index) => tappedTab = index,
+            onFilterChanged: (index) => tappedFilter = index,
+            onSearchChanged: (value) => searchQuery = value,
+            onAddTap: () => addTapped = true,
+            onTrashTap: () => trashTapped = true,
+            trainers: [
+              const AppCard(
+                borderRadius: 16,
+                title: '',
+                subtitle: 'PT • 0 Clients • \u20B90',
+                statusLabel: 'Paid',
+                statusColor: AppColors.successGreen,
+                showEditButton: true,
+              ),
+              AppCard(
+                borderRadius: 16,
+                title: 'Very Long Coach Name For Overflow Safety Check',
+                subtitle: 'PT • 4 Clients • \u20B925,000',
+                detailText: '+91 98765 43210',
+                statusLabel: 'Pending',
+                statusColor: AppColors.primaryOrange,
+                showEditButton: true,
+                onTap: () => cardTapped = true,
+                onEditTap: () => editTapped = true,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 PT • 1 Normal (2 Coaches)'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+    expect(find.text('PT • 0 Clients • ₹0'), findsOneWidget);
+    expect(find.text('Paid'), findsOneWidget);
+    expect(find.text('Pending'), findsOneWidget);
+    expect(find.text('PT • 4 Clients • ₹25,000'), findsOneWidget);
+
+    await tester.tap(find.text('PT Trainers (1)'));
+    await tester.tap(find.text('Salary Paid'));
+    await tester.tap(find.byIcon(Icons.person_add_alt_1));
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.tap(find.byIcon(Icons.edit_outlined).last);
+    await tester.tap(find.text('+91 98765 43210'));
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Search trainers by name or phone...'),
+      'Coach',
+    );
+    await tester.pumpAndSettle();
+
+    expect(tappedTab, 0);
+    expect(tappedFilter, 1);
+    expect(addTapped, isTrue);
+    expect(trashTapped, isTrue);
+    expect(editTapped, isTrue);
+    expect(cardTapped, isTrue);
+    expect(searchQuery, 'Coach');
+    expect(tester.takeException(), isNull);
+  });
+
+  test('TrainerModel serialization handles defaults, copyWith, and legacy fields', () {
+    const model = TrainerModel(
+      id: 'TR_101',
+      name: 'Rajesh Nair',
+      phone: '+91 98470 11223',
+    );
+    expect(model.trainerType, 'PT');
+    expect(model.salaryAmount, 0.0);
+    expect(model.isSalaryPaid, isFalse);
+    expect(model.shift, 'Morning');
+    expect(model.isDeleted, isFalse);
+    expect(model.deletedAt, isNull);
+
+    final deletedNow = DateTime(2026, 12, 16, 10, 30);
+    final updated = model.copyWith(
+      trainerType: 'Normal',
+      salaryAmount: 18500,
+      isSalaryPaid: true,
+      shift: 'Evening',
+      photoPath: '/tmp/coach.jpg',
+      isDeleted: true,
+      deletedAt: deletedNow,
+    );
+    final map = updated.toMap();
+    expect(map['trainerType'], 'Normal');
+    expect(map['isPersonalTrainer'], isFalse);
+    expect(map['status'], 'Removed');
+    expect(map['shiftTiming'], '02:00 PM - 10:00 PM');
+
+    final restored = updated.copyWith(
+      isDeleted: false,
+      clearPhotoPath: true,
+      clearDeletedAt: true,
+    );
+    expect(restored.photoPath, isNull);
+    expect(restored.deletedAt, isNull);
+
+    final legacyParsed = TrainerModel.fromMap({
+      'id': 'TR_OLD',
+      'name': 'Deepak',
+      'phone': '9999988888',
+      'isPersonalTrainer': false,
+      'shiftTiming': '04:00 PM - 10:00 PM',
+      'status': 'Removed',
+    });
+    expect(legacyParsed.trainerType, 'Normal');
+    expect(legacyParsed.shift, 'Evening');
+    expect(legacyParsed.isDeleted, isTrue);
+  });
+
+  test('TrainerController computes dynamic counts, PT clientCount, CRUD, and filtering reactively', () async {
+    final controller = TrainerController();
+    addTearDown(controller.dispose);
+
+    // Seed raw extra key to confirm raw map merge preservation.
+    await HiveService.trainersBox.put('TR_PT1', {
+      'id': 'TR_PT1',
+      'name': 'Arjun V',
+      'phone': '+91 98000 11111',
+      'trainerType': 'PT',
+      'salaryAmount': 25000.0,
+      'isSalaryPaid': true,
+      'shift': 'Morning',
+      'customExtra': 'keep_me',
+    });
+    await controller.saveTrainer(
+      const TrainerModel(
+        id: 'TR_PT2',
+        name: 'Vikram S',
+        phone: '+91 98000 22222',
+        trainerType: 'PT',
+        salaryAmount: 20000,
+        isSalaryPaid: false,
+        shift: 'Evening',
+      ),
+    );
+    await controller.saveTrainer(
+      const TrainerModel(
+        id: 'TR_N1',
+        name: 'Manoj K',
+        phone: '+91 98000 33333',
+        trainerType: 'Normal',
+        salaryAmount: 15000,
+        isSalaryPaid: false,
+        shift: 'Morning',
+      ),
+    );
+
+    // Active PT members matched by trainerId OR assignedTrainer name (excluding Removed/Normal).
+    await HiveService.membersBox.put('M1', {
+      'id': 'M1',
+      'name': 'Client 1',
+      'isPersonalTraining': true,
+      'trainerId': 'TR_PT1',
+      'assignedTrainer': 'Arjun V',
+      'status': 'Active',
+    });
+    await HiveService.membersBox.put('M2', {
+      'id': 'M2',
+      'name': 'Client 2',
+      'isPersonalTraining': true,
+      'assignedTrainer': 'arjun v',
+      'status': 'Active',
+    });
+    await HiveService.membersBox.put('M3', {
+      'id': 'M3',
+      'name': 'Removed Client',
+      'isPersonalTraining': true,
+      'trainerId': 'TR_PT1',
+      'status': 'Removed',
+    });
+    await HiveService.membersBox.put('M4', {
+      'id': 'M4',
+      'name': 'Normal Client',
+      'isPersonalTraining': false,
+      'assignedTrainer': 'Manoj K',
+      'status': 'Active',
+    });
+    await Future<void>.delayed(Duration.zero);
+
+    expect(controller.ptCount, 2);
+    expect(controller.normalCount, 1);
+    expect(controller.deletedCount, 0);
+
+    final pt1 = controller.filteredTrainers.firstWhere((t) => t.id == 'TR_PT1');
+    final pt2 = controller.filteredTrainers.firstWhere((t) => t.id == 'TR_PT2');
+    expect(controller.clientCountFor(pt1), 2);
+    expect(controller.clientCountFor(pt2), 0);
+
+    // Toggle salary preserves custom raw key and updates reactive list.
+    await controller.toggleSalaryPaid('TR_PT2');
+    await Future<void>.delayed(Duration.zero);
+    expect(
+      controller.filteredTrainers.firstWhere((t) => t.id == 'TR_PT2').isSalaryPaid,
+      isTrue,
+    );
+    final rawPt1 = HiveService.trainersBox.get('TR_PT1') as Map;
+    expect(rawPt1['customExtra'], 'keep_me');
+
+    // Search + Filter chips + Tabs.
+    controller.setSearchQuery('9800022222');
+    expect(controller.filteredTrainers.map((t) => t.id), ['TR_PT2']);
+    controller.setSearchQuery('');
+    controller.setFilter('Evening Shift');
+    expect(controller.filteredTrainers.map((t) => t.id), ['TR_PT2']);
+    controller.setFilter('All');
+    controller.setTab(1);
+    expect(controller.filteredTrainers.map((t) => t.id), ['TR_N1']);
+    expect(controller.clientCountFor(controller.filteredTrainers.first), 0);
+
+    // Soft-delete -> Restore -> Permanent Delete.
+    await controller.softDeleteTrainer('TR_N1');
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.normalCount, 0);
+    expect(controller.deletedCount, 1);
+    expect(controller.deletedTrainers.single.id, 'TR_N1');
+
+    await controller.restoreTrainer('TR_N1');
+    await Future<void>.delayed(Duration.zero);
+    expect(controller.normalCount, 1);
+    expect(controller.deletedCount, 0);
+
+    await controller.permanentlyDeleteTrainer('TR_N1');
+    await Future<void>.delayed(Duration.zero);
+    expect(HiveService.trainersBox.containsKey('TR_N1'), isFalse);
+  });
+
+  testWidgets(
+      'TrainersDirectoryScreen binds live Hive trainers, soft-deletes with Undo, restores/deletes in Trash, and opens from Dashboard',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    // Seed 1 PT trainer, 1 Normal trainer, and 2 active PT clients for PT trainer.
+    final controller = TrainerController();
+    await controller.saveTrainer(
+      const TrainerModel(
+        id: 'TR_A',
+        name: 'Coach Arjun',
+        phone: '+91 98111 00001',
+        trainerType: 'PT',
+        salaryAmount: 25000,
+        isSalaryPaid: true,
+        shift: 'Morning',
+      ),
+    );
+    await controller.saveTrainer(
+      const TrainerModel(
+        id: 'TR_B',
+        name: 'Coach Bala',
+        phone: '+91 98222 00002',
+        trainerType: 'Normal',
+        salaryAmount: 14000,
+        isSalaryPaid: false,
+        shift: 'Evening',
+      ),
+    );
+    await HiveService.membersBox.put('MEM_A1', {
+      'id': 'MEM_A1',
+      'name': 'Client Alpha',
+      'isPersonalTraining': true,
+      'trainerId': 'TR_A',
+      'status': 'Active',
+    });
+    await HiveService.membersBox.put('MEM_A2', {
+      'id': 'MEM_A2',
+      'name': 'Client Beta',
+      'isPersonalTraining': true,
+      'assignedTrainer': 'Coach Arjun',
+      'status': 'Active',
+    });
+    controller.dispose();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: AppRoutes.routes,
+        onGenerateRoute: AppRoutes.onGenerateRoute,
+        home: const TrainersDirectoryScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 PT • 1 Normal (2 Coaches)'), findsOneWidget);
+    expect(find.text('Coach Arjun'), findsOneWidget);
+    expect(find.text('PT • 2 Clients • ₹25,000'), findsOneWidget);
+    expect(find.text('Paid'), findsOneWidget);
+
+    // Filter chip excluding Coach Arjun shows contextual empty state.
+    await tester.ensureVisible(find.text('Salary Pending'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Salary Pending'));
+    await tester.pumpAndSettle();
+    expect(find.text('No matching trainers'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('All'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('All'));
+    await tester.pumpAndSettle();
+
+    // Long press -> ConfirmDialog -> Soft delete + Undo SnackBar.
+    await tester.longPress(find.text('Coach Arjun'));
+    await tester.pumpAndSettle();
+    expect(find.text('Move to Trash?'), findsOneWidget);
+    await tester.tap(find.text('Move to Trash'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 PT • 1 Normal (1 Coaches)'), findsOneWidget);
+    expect(find.text('No trainers added yet'), findsOneWidget);
+    expect(find.text('Coach Arjun moved to Trash'), findsOneWidget);
+
+    // Dismiss SnackBar and open Trash modal to Restore Coach Arjun.
+    ScaffoldMessenger.of(tester.element(find.byType(Scaffold))).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('Trash Archive'), findsOneWidget);
+    expect(find.text('Coach Arjun'), findsOneWidget);
+
+    await tester.tap(find.text('Restore'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trash is empty'), findsOneWidget);
+
+    // Close bottom sheet and verify Coach Arjun is back in active list.
+    Navigator.of(tester.element(find.text('Trash Archive'))).pop();
+    await tester.pumpAndSettle();
+    expect(find.text('1 PT • 1 Normal (2 Coaches)'), findsOneWidget);
+
+    // Move Coach Arjun back to Trash and test permanent delete from Trash UI.
+    await tester.longPress(find.text('Coach Arjun'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to Trash'));
+    await tester.pumpAndSettle();
+    ScaffoldMessenger.of(tester.element(find.byType(Scaffold))).hideCurrentSnackBar();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.delete_outline));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_forever_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete Permanently?'), findsOneWidget);
+    await tester.tap(find.text('Delete'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trash is empty'), findsOneWidget);
+    expect(HiveService.trainersBox.containsKey('TR_A'), isFalse);
+
+    Navigator.of(tester.element(find.text('Trash Archive'))).pop();
+    await tester.pumpAndSettle();
+
+    // Dashboard Trainers navigation opens TrainersDirectoryScreen.
+    await HiveService.settingsBox.put('gym_name', 'IronPulse Gym');
+    await tester.pumpWidget(const MyApp(initialRoute: AppRoutes.dashboard));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Trainers'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trainers Directory'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test(
+      'TrainerController addTrainer, updateTrainer, validation, unique IDs, and shift inference work cleanly',
+      () async {
+    expect(TrainerModel.inferShiftFromTiming('06:00 AM - 02:00 PM'), 'Morning');
+    expect(TrainerModel.inferShiftFromTiming('02:00 PM - 10:00 PM'), 'Evening');
+    expect(TrainerModel.inferShiftFromTiming('04:30 PM - 09:30 PM'), 'Evening');
+    expect(TrainerModel.inferShiftFromTiming('Evening Shift'), 'Evening');
+
+    final controller = TrainerController();
+    addTearDown(controller.dispose);
+
+    expect(
+      controller.validateTrainerForm(name: '', phone: ''),
+      'Please enter trainer name',
+    );
+    expect(
+      controller.validateTrainerForm(name: 'Coach Kiran', phone: ''),
+      'Please enter phone number',
+    );
+    expect(
+      controller.validateTrainerForm(
+        name: 'Coach Kiran',
+        phone: '+91 98765 11122',
+        salaryText: '-10',
+      ),
+      'Enter a valid salary amount',
+    );
+
+    final firstResult = await controller.addTrainer(
+      name: 'Coach Kiran',
+      phone: '+91 98765 11122',
+      isPersonalTrainer: false,
+      shiftTiming: '04:00 PM - 10:00 PM',
+      photoPath: '/tmp/kiran.jpg',
+    );
+    expect(firstResult.isSuccess, isTrue);
+    expect(controller.normalCount, 1);
+    expect(controller.ptCount, 0);
+    expect(controller.totalCount, 1);
+
+    // Second back-to-back add generates distinct TR_ ID without collision.
+    final secondResult = await controller.addTrainer(
+      name: 'Coach Vivek',
+      phone: '+91 98765 33344',
+      isPersonalTrainer: true,
+      shiftTiming: '06:00 AM - 02:00 PM',
+      salaryAmount: 22000,
+      isSalaryPaid: true,
+      photoPath: '/tmp/vivek.jpg',
+    );
+    expect(secondResult.isSuccess, isTrue);
+    final vivek = secondResult.trainer!;
+    expect(vivek.id.startsWith('TR_'), isTrue);
+    expect(controller.ptCount, 1);
+    expect(controller.normalCount, 1);
+    expect(controller.totalCount, 2);
+    expect(HiveService.trainersBox.length, 2);
+
+    // Attach custom extra key to confirm raw-map preservation & zero duplicates during Edit mode.
+    final rawVivek =
+        Map<String, dynamic>.from(HiveService.trainersBox.get(vivek.id) as Map);
+    rawVivek['extraNote'] = 'senior_coach';
+    await HiveService.trainersBox.put(vivek.id, rawVivek);
+
+    final updateResult = await controller.submitTrainerForm(
+      existingTrainer: vivek,
+      name: 'Coach Vivek Nair',
+      phone: '+91 98765 33344',
+      isPersonalTrainer: true,
+      shiftTiming: '02:00 PM - 10:00 PM',
+      salaryText: '25000',
+      photoPath: vivek.photoPath,
+    );
+    expect(updateResult.isSuccess, isTrue);
+    expect(HiveService.trainersBox.length, 2);
+
+    final updatedMap = HiveService.trainersBox.get(vivek.id) as Map;
+    expect(updatedMap['name'], 'Coach Vivek Nair');
+    expect(updatedMap['shift'], 'Evening');
+    expect(updatedMap['shiftTiming'], '02:00 PM - 10:00 PM');
+    expect(updatedMap['salaryAmount'], 25000.0);
+    expect(updatedMap['isSalaryPaid'], isTrue);
+    expect(updatedMap['photoPath'], '/tmp/vivek.jpg');
+    expect(updatedMap['extraNote'], 'senior_coach');
+  });
+
+  testWidgets(
+      'TrainersDirectoryScreen navigates to TrainersAddEditScreen for Add and Edit modes with pre-fill and zero Hive duplicates',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    expect(const TrainersAddEditScreen().isEditMode, isFalse);
+    expect(
+      const TrainersAddEditScreen(
+        existingTrainer: TrainerModel(
+          id: 'TR_CHECK',
+          name: 'Check',
+          phone: '999',
+        ),
+      ).isEditMode,
+      isTrue,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        routes: AppRoutes.routes,
+        onGenerateRoute: AppRoutes.onGenerateRoute,
+        home: const TrainersDirectoryScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('0 PT • 0 Normal (0 Coaches)'), findsOneWidget);
+
+    // Open Add Trainer via header + button.
+    await tester.tap(find.byIcon(Icons.person_add_alt_1));
+    await tester.pumpAndSettle();
+    expect(find.byType(TrainersAddEditScreen), findsOneWidget);
+    expect(find.text('Add Trainer'), findsOneWidget);
+    expect(find.text('Save Trainer'), findsOneWidget);
+
+    // Empty save shows validation error and stays on Add Trainer screen.
+    await tester.tap(find.text('Save Trainer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter trainer name'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Coach Meera',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(1),
+      '+91 98950 12345',
+    );
+    await tester.tap(find.text('Normal Trainer'));
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      '02:00 PM - 10:00 PM',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(3),
+      '18000',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save Trainer'));
+    await tester.pumpAndSettle();
+
+    // Directory updates reactively after popping back.
+    expect(HiveService.trainersBox.length, 1);
+    expect(find.text('Trainers Directory'), findsOneWidget);
+    expect(find.text('0 PT • 1 Normal (1 Coaches)'), findsOneWidget);
+    expect(find.text('Normal (1)'), findsOneWidget);
+
+    // Preserve extra raw metadata (e.g. createdAt / paid flag / existing photo) before Edit Mode test.
+    final createdKey = HiveService.trainersBox.keys.first.toString();
+    final createdRaw =
+        Map<String, dynamic>.from(HiveService.trainersBox.get(createdKey) as Map);
+    createdRaw['isSalaryPaid'] = true;
+    createdRaw['photoPath'] = '/tmp/meera_old.jpg';
+    createdRaw['createdAt'] = '2026-12-01T08:00:00.000';
+    await HiveService.trainersBox.put(createdKey, createdRaw);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Normal (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coach Meera'), findsOneWidget);
+    expect(find.text('Normal • 0 Clients • ₹18,000'), findsOneWidget);
+
+    // Tap Edit icon on card to open pre-filled Edit Trainer mode.
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit Trainer'), findsOneWidget);
+    expect(find.text('Update Trainer'), findsOneWidget);
+    expect(find.widgetWithText(TextFormField, 'Coach Meera'), findsOneWidget);
+    expect(
+      find.widgetWithText(TextFormField, '+91 98950 12345'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(TextFormField, '02:00 PM - 10:00 PM'),
+      findsOneWidget,
+    );
+    expect(find.widgetWithText(TextFormField, '18000'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextFormField).at(0),
+      'Coach Meera Menon',
+    );
+    await tester.tap(find.text('Personal Trainer'));
+    await tester.enterText(
+      find.byType(TextFormField).at(2),
+      '06:00 AM - 02:00 PM',
+    );
+    await tester.enterText(
+      find.byType(TextFormField).at(3),
+      '22000',
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Update Trainer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Update Trainer?'), findsOneWidget);
+    await tester.tap(find.text('Update'));
+    await tester.pumpAndSettle();
+
+    // Verify in-place Hive update created zero duplicates and preserved photo/paid/createdAt metadata.
+    expect(HiveService.trainersBox.length, 1);
+    final updatedMeera = HiveService.trainersBox.get(createdKey) as Map;
+    expect(updatedMeera['name'], 'Coach Meera Menon');
+    expect(updatedMeera['salaryAmount'], 22000.0);
+    expect(updatedMeera['isSalaryPaid'], isTrue);
+    expect(updatedMeera['photoPath'], '/tmp/meera_old.jpg');
+    expect(updatedMeera['createdAt'], '2026-12-01T08:00:00.000');
+
+    expect(find.text('1 PT • 0 Normal (1 Coaches)'), findsOneWidget);
+    await tester.tap(find.text('PT Trainers (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coach Meera Menon'), findsOneWidget);
+    expect(find.text('PT • 0 Clients • ₹22,000'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
 

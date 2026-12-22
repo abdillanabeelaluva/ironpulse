@@ -145,6 +145,8 @@ class AddEditMemberScreen extends StatelessWidget {
   // Add/Edit gym member screeninte full UI form build cheyyan.
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final seasonColors = context.seasonColors;
     final firstRowBloodGroups = bloodGroupOptions.take(4).toList();
     final secondRowBloodGroups = bloodGroupOptions.skip(4).take(4).toList();
 
@@ -227,23 +229,27 @@ class AddEditMemberScreen extends StatelessWidget {
                           width: 82,
                           height: 82,
                           decoration: BoxDecoration(
-                            color: AppColors.cardSurface,
+                            color: seasonColors.cardTint,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: AppColors.primaryOrange,
+                              color: accentColor,
                               width: 1.8,
                             ),
                             image: (photoPath != null && photoPath!.isNotEmpty)
                                 ? DecorationImage(
-                                    image: FileImage(File(photoPath!)),
+                                    image: ResizeImage.resizeIfNeeded(
+                                      240,
+                                      null,
+                                      FileImage(File(photoPath!)),
+                                    ),
                                     fit: BoxFit.cover,
                                   )
                                 : null,
                           ),
                           child: (photoPath == null || photoPath!.isEmpty)
-                              ? const Icon(
+                              ? Icon(
                                   Icons.person_outline,
-                                  color: AppColors.primaryOrange,
+                                  color: accentColor,
                                   size: 32,
                                 )
                               : null,
@@ -255,7 +261,7 @@ class AddEditMemberScreen extends StatelessWidget {
                             width: 26,
                             height: 26,
                             decoration: BoxDecoration(
-                              color: AppColors.primaryOrange,
+                              color: accentColor,
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: AppColors.background,
@@ -512,18 +518,17 @@ class AddEditMemberScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     AppCard(
                       borderRadius: 10,
-                      color: AppColors.primaryOrange.withValues(alpha: 0.1),
-                      borderColor:
-                          AppColors.primaryOrange.withValues(alpha: 0.3),
+                      color: accentColor.withValues(alpha: 0.1),
+                      borderColor: accentColor.withValues(alpha: 0.3),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 9,
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.auto_awesome_outlined,
-                            color: AppColors.primaryOrange,
+                            color: accentColor,
                             size: 15,
                           ),
                           const SizedBox(width: 8),
@@ -535,7 +540,7 @@ class AddEditMemberScreen extends StatelessWidget {
                                   : 'No plan selected · Validity not set',
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
-                              color: AppColors.primaryOrange,
+                              color: accentColor,
                             ),
                           ),
                         ],
@@ -555,10 +560,8 @@ class AddEditMemberScreen extends StatelessWidget {
                         const SizedBox(width: 8),
                         AppCard(
                           borderRadius: 8,
-                          color:
-                              AppColors.primaryOrange.withValues(alpha: 0.15),
-                          borderColor:
-                              AppColors.primaryOrange.withValues(alpha: 0.4),
+                          color: accentColor.withValues(alpha: 0.15),
+                          borderColor: accentColor.withValues(alpha: 0.4),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 10,
                             vertical: 4,
@@ -567,7 +570,7 @@ class AddEditMemberScreen extends StatelessWidget {
                             balanceDueText,
                             fontSize: 12.5,
                             fontWeight: FontWeight.w700,
-                            color: AppColors.primaryOrange,
+                            color: accentColor,
                           ),
                         ),
                       ],
@@ -601,7 +604,7 @@ class AddEditMemberScreen extends StatelessWidget {
                       child: AppCard(
                         borderRadius: 9,
                         color: isPersonalTraining
-                            ? AppColors.primaryOrange
+                            ? accentColor
                             : Colors.transparent,
                         borderColor: Colors.transparent,
                         padding: const EdgeInsets.symmetric(
@@ -629,7 +632,7 @@ class AddEditMemberScreen extends StatelessWidget {
                       child: AppCard(
                         borderRadius: 9,
                         color: !isPersonalTraining
-                            ? AppColors.primaryOrange
+                            ? accentColor
                             : Colors.transparent,
                         borderColor: Colors.transparent,
                         padding: const EdgeInsets.symmetric(
@@ -713,12 +716,15 @@ class _ChoiceChipCard extends StatelessWidget {
   // Blood group / fitness goal select cheyyanulla chip card build cheyyan.
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final seasonColors = context.seasonColors;
+
     return AppCard(
       borderRadius: 10,
       color: isSelected
-          ? AppColors.primaryOrange.withValues(alpha: 0.14)
-          : AppColors.cardSurface,
-      borderColor: isSelected ? AppColors.primaryOrange : AppColors.border,
+          ? accentColor.withValues(alpha: 0.14)
+          : seasonColors.cardTint,
+      borderColor: isSelected ? accentColor : seasonColors.borderHighlight,
       borderWidth: isSelected ? 1.4 : 1,
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       onTap: onTap,
@@ -729,7 +735,7 @@ class _ChoiceChipCard extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 2,
           fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-          color: isSelected ? AppColors.primaryOrange : AppColors.textPrimary,
+          color: isSelected ? accentColor : AppColors.textPrimary,
         ),
       ),
     );
@@ -763,7 +769,7 @@ class _DropdownCard extends StatelessWidget {
             color: AppColors.textSecondary,
           ),
           isExpanded: true,
-          dropdownColor: AppColors.cardSurface,
+          dropdownColor: context.seasonColors.cardTint,
           icon: const Icon(
             Icons.keyboard_arrow_down,
             color: AppColors.textSecondary,
@@ -804,11 +810,14 @@ class _PaymentModeCard extends StatelessWidget {
   // UPI / Cash payment mode select cheyyanulla card build cheyyan.
   @override
   Widget build(BuildContext context) {
+    final accentColor = Theme.of(context).colorScheme.primary;
+    final seasonColors = context.seasonColors;
+
     return AppCard(
       color: isSelected
-          ? AppColors.primaryOrange.withValues(alpha: 0.12)
-          : AppColors.cardSurface,
-      borderColor: isSelected ? AppColors.primaryOrange : AppColors.border,
+          ? accentColor.withValues(alpha: 0.12)
+          : seasonColors.cardTint,
+      borderColor: isSelected ? accentColor : seasonColors.borderHighlight,
       borderWidth: isSelected ? 1.5 : 1,
       padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 10),
       onTap: onTap,
@@ -818,8 +827,7 @@ class _PaymentModeCard extends StatelessWidget {
           Icon(
             icon,
             size: 18,
-            color:
-                isSelected ? AppColors.primaryOrange : AppColors.textSecondary,
+            color: isSelected ? accentColor : AppColors.textSecondary,
           ),
           const SizedBox(width: 6),
           Flexible(
@@ -828,8 +836,7 @@ class _PaymentModeCard extends StatelessWidget {
               fontSize: 13,
               fontWeight: FontWeight.w700,
               maxLines: 1,
-              color:
-                  isSelected ? AppColors.primaryOrange : AppColors.textSecondary,
+              color: isSelected ? accentColor : AppColors.textSecondary,
             ),
           ),
         ],
