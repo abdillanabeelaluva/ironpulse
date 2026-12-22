@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:ironpulse/core/theme/app_theme.dart';
 import 'package:ironpulse/core/widgets/widgets.dart';
+import 'package:ironpulse/features/attendance/controllers/member_attendance_controller.dart';
+import 'package:ironpulse/features/attendance/controllers/trainer_attendance_controller.dart';
 import 'package:ironpulse/features/attendance/views/attendance_screen.dart';
 import 'package:ironpulse/features/auth/controllers/auth_controller.dart';
 import 'package:ironpulse/features/auth/controllers/onboarding_controller.dart';
@@ -123,7 +125,7 @@ class AppRoutes {
         pendingDues: (_) => const PendingDuesScreen(),
         expiringSoon: (_) => const ExpiringSoonScreen(),
         revenue: (_) => const RevenueScreen(),
-        attendance: (_) => const AttendanceScreen(),
+        attendance: (_) => const _AttendanceRoute(),
         settings: (_) =>
             SettingsScreen(controller: controller ?? settingsController),
       };
@@ -506,5 +508,43 @@ class _DashboardRouteState extends State<_DashboardRoute> {
   @override
   Widget build(BuildContext context) {
     return DashboardScreen(controller: _controller);
+  }
+}
+
+class _AttendanceRoute extends StatefulWidget {
+  const _AttendanceRoute();
+
+  // AttendanceRoute-inu member & trainer controllers lifecycle manage cheyyan state object create cheyyan.
+  @override
+  State<_AttendanceRoute> createState() => _AttendanceRouteState();
+}
+
+class _AttendanceRouteState extends State<_AttendanceRoute> {
+  late final MemberAttendanceController _memberController;
+  late final TrainerAttendanceController _trainerController;
+
+  // Attendance screen open aakumpol member & trainer controllers initialize cheyyan.
+  @override
+  void initState() {
+    super.initState();
+    _memberController = MemberAttendanceController();
+    _trainerController = TrainerAttendanceController();
+  }
+
+  // Attendance screen unmount aakumpol randu controllers-um cleanly dispose cheyyan.
+  @override
+  void dispose() {
+    _memberController.dispose();
+    _trainerController.dispose();
+    super.dispose();
+  }
+
+  // Stateful route-il ninnum split controllers wired aaya AttendanceScreen render cheyyan.
+  @override
+  Widget build(BuildContext context) {
+    return AttendanceScreen(
+      memberController: _memberController,
+      trainerController: _trainerController,
+    );
   }
 }

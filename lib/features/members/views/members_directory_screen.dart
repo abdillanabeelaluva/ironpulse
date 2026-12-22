@@ -6,7 +6,15 @@ import 'package:ironpulse/features/members/controllers/members_directory_control
 import 'package:ironpulse/features/members/models/member_model.dart';
 
 class MembersDirectoryScreen extends StatefulWidget {
-  const MembersDirectoryScreen({super.key});
+  final bool isPickerMode;
+  final String? pickerTitle;
+
+  // Normal directory mode-um optional member picker mode-um support cheyyunna constructor.
+  const MembersDirectoryScreen({
+    super.key,
+    this.isPickerMode = false,
+    this.pickerTitle,
+  });
 
   // Members Directory screen-inu controller manage cheyyunna state object create cheyyan.
   @override
@@ -100,14 +108,23 @@ class _MembersDirectoryScreenState extends State<MembersDirectoryScreen> {
             if (tabEmpty)
               MemberDirectoryCard(
                 initials: '--',
-                title: 'No member added',
+                title: widget.isPickerMode
+                    ? 'No members available'
+                    : 'No member added',
                 subtitle: 'No active plan or trainer assigned',
-                detailText: 'Tap + button above to add a member',
+                detailText: widget.isPickerMode
+                    ? 'Add a member first to select'
+                    : 'Tap + button above to add a member',
                 statusLabel: 'No Data',
                 statusColor: _mutedAmber,
                 isPlaceholder: true,
-                onTap: () => Navigator.pushNamed(context, AppRoutes.addMember),
-                onEdit: () => Navigator.pushNamed(context, AppRoutes.addMember),
+                showEditButton: !widget.isPickerMode,
+                onTap: widget.isPickerMode
+                    ? null
+                    : () => Navigator.pushNamed(context, AppRoutes.addMember),
+                onEdit: widget.isPickerMode
+                    ? null
+                    : () => Navigator.pushNamed(context, AppRoutes.addMember),
               )
             else
               MemberDirectoryCard(
@@ -118,8 +135,9 @@ class _MembersDirectoryScreenState extends State<MembersDirectoryScreen> {
                 statusLabel: '0 Matches',
                 statusColor: AppColors.textSecondary,
                 isPlaceholder: true,
+                showEditButton: !widget.isPickerMode,
                 onTap: _controller.clearSearch,
-                onEdit: _controller.clearSearch,
+                onEdit: widget.isPickerMode ? null : _controller.clearSearch,
               ),
           ],
         ),
@@ -149,17 +167,28 @@ class _MembersDirectoryScreenState extends State<MembersDirectoryScreen> {
             detailText: member.phone,
             statusLabel: badge.label,
             statusColor: _badgeColor(badge.status),
-            onTap: () => Navigator.pushNamed(
-              context,
-              AppRoutes.memberDetail,
-              arguments: member.id,
-            ),
-            onLongPress: () => _handleSoftDelete(context, member),
-            onEdit: () => Navigator.pushNamed(
-              context,
-              AppRoutes.addMember,
-              arguments: member.id,
-            ),
+            showEditButton: !widget.isPickerMode,
+            onTap: () {
+              if (widget.isPickerMode) {
+                Navigator.pop(context, member);
+                return;
+              }
+              Navigator.pushNamed(
+                context,
+                AppRoutes.memberDetail,
+                arguments: member.id,
+              );
+            },
+            onLongPress: widget.isPickerMode
+                ? null
+                : () => _handleSoftDelete(context, member),
+            onEdit: widget.isPickerMode
+                ? null
+                : () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.addMember,
+                      arguments: member.id,
+                    ),
           );
         },
       ),
@@ -181,8 +210,12 @@ class _MembersDirectoryScreenState extends State<MembersDirectoryScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
                   child: _DirectoryHeader(
                     circleColor: _circleDark,
+                    title: widget.isPickerMode
+                        ? (widget.pickerTitle ?? 'Select Member')
+                        : 'Members Directory',
                     subtitle: _controller.headerSubtitle,
                     removedCount: _controller.removedCount,
+                    showActions: !widget.isPickerMode,
                     onBackTap: () => Navigator.maybePop(context),
                     onRemovedTap: () => Navigator.pushNamed(
                       context,
@@ -276,22 +309,26 @@ class _MembersDirectoryScreenState extends State<MembersDirectoryScreen> {
 
 class _DirectoryHeader extends StatelessWidget {
   final Color circleColor;
+  final String title;
   final String subtitle;
   final int removedCount;
+  final bool showActions;
   final VoidCallback onBackTap;
   final VoidCallback onRemovedTap;
   final VoidCallback onAddTap;
 
   const _DirectoryHeader({
     required this.circleColor,
+    required this.title,
     required this.subtitle,
     required this.removedCount,
+    this.showActions = true,
     required this.onBackTap,
     required this.onRemovedTap,
     required this.onAddTap,
   });
 
-  // Back button, live member counts header, removed archive button, orange add button build cheyyan.
+  // Back button, live member counts header, optional removed archive & add buttons build cheyyan.
   @override
   Widget build(BuildContext context) {
     return Row(
@@ -316,8 +353,8 @@ class _DirectoryHeader extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const AppText(
-                'Members Directory',
+              AppText(
+                title,
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 textAlign: TextAlign.center,
@@ -335,41 +372,44 @@ class _DirectoryHeader extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        AppCard(
-          width: 38,
-          height: 38,
-          borderRadius: 19,
-          color: circleColor,
-          padding: EdgeInsets.zero,
-          onTap: onRemovedTap,
-          child: Center(
-            child: Icon(
-              Icons.delete_outline,
-              color: removedCount > 0
-                  ? AppColors.errorRed
-                  : AppColors.textSecondary,
-              size: 18,
+        if (showActions) ...[
+          AppCard(
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            color: circleColor,
+            padding: EdgeInsets.zero,
+            onTap: onRemovedTap,
+            child: Center(
+              child: Icon(
+                Icons.delete_outline,
+                color: removedCount > 0
+                    ? AppColors.errorRed
+                    : AppColors.textSecondary,
+                size: 18,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        AppCard(
-          width: 38,
-          height: 38,
-          borderRadius: 19,
-          color: Theme.of(context).colorScheme.primary,
-          borderColor: Theme.of(context).colorScheme.primary,
-          borderWidth: 0,
-          padding: EdgeInsets.zero,
-          onTap: onAddTap,
-          child: const Center(
-            child: Icon(
-              Icons.person_add,
-              color: Color(0xFF121215),
-              size: 19,
+          const SizedBox(width: 8),
+          AppCard(
+            width: 38,
+            height: 38,
+            borderRadius: 19,
+            color: Theme.of(context).colorScheme.primary,
+            borderColor: Theme.of(context).colorScheme.primary,
+            borderWidth: 0,
+            padding: EdgeInsets.zero,
+            onTap: onAddTap,
+            child: const Center(
+              child: Icon(
+                Icons.person_add,
+                color: Color(0xFF121215),
+                size: 19,
+              ),
             ),
           ),
-        ),
+        ] else
+          const SizedBox(width: 38),
       ],
     );
   }
@@ -567,6 +607,7 @@ class MemberDirectoryCard extends StatelessWidget {
   final String statusLabel;
   final Color statusColor;
   final bool isPlaceholder;
+  final bool showEditButton;
   final VoidCallback? onTap;
   final VoidCallback? onEdit;
   final VoidCallback? onLongPress;
@@ -580,6 +621,7 @@ class MemberDirectoryCard extends StatelessWidget {
     required this.statusLabel,
     required this.statusColor,
     this.isPlaceholder = false,
+    this.showEditButton = true,
     this.onTap,
     this.onEdit,
     this.onLongPress,
@@ -662,25 +704,27 @@ class MemberDirectoryCard extends StatelessWidget {
                 maxLines: 1,
               ),
             ),
-            const SizedBox(width: 8),
-            AppCard(
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              color: circleDark,
-              borderColor: AppColors.border,
-              padding: EdgeInsets.zero,
-              onTap: onEdit,
-              child: Center(
-                child: Icon(
-                  Icons.edit_outlined,
-                  color: isPlaceholder
-                      ? AppColors.textSecondary
-                      : Theme.of(context).colorScheme.primary,
-                  size: 16,
+            if (showEditButton) ...[
+              const SizedBox(width: 8),
+              AppCard(
+                width: 34,
+                height: 34,
+                borderRadius: 17,
+                color: circleDark,
+                borderColor: AppColors.border,
+                padding: EdgeInsets.zero,
+                onTap: onEdit,
+                child: Center(
+                  child: Icon(
+                    Icons.edit_outlined,
+                    color: isPlaceholder
+                        ? AppColors.textSecondary
+                        : Theme.of(context).colorScheme.primary,
+                    size: 16,
+                  ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
